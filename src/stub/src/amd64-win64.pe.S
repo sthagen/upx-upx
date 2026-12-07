@@ -41,6 +41,11 @@
 ; For more information about the 64 bit calling convention see http://blogs.msdn.com/oldnewthing/archive/2004/01/14/58579.aspx
 */
 
+#include "../../version.h"
+#if 0
+#undef UPX_VERSION_HEX
+#define UPX_VERSION_HEX 0x060000
+#endif
 #include "arch/amd64/macros.S"
 
 #define         IMM8(value) byte ptr 0; \
@@ -82,7 +87,14 @@ section         PEISDLL1
                 cmp     dl, 1
                 jnz     reloc_end_jmp
 section         PEMAIN01
-                //; remember to keep stack aligned!
+                //; remember to keep stack 16-byte aligned!
+
+#if UPX_VERSION_HEX >= 0x060000
+                push    r9  // save in-reg args next to on-stack args
+                push    r8
+                push    rdx
+                push    rcx  // peb (Process Event BLock): ProcessParameters etc.
+#endif
                 push    rbx
                 push    rsi
                 push    rdi
@@ -312,12 +324,26 @@ section         PEIERDLL
                 pop     rdi
                 pop     rsi
                 pop     rbx
+#if UPX_VERSION_HEX >= 0x060000
+                pop     rcx  // restore in-reg args
+                pop     rdx
+                pop     r8
+                pop     r9
+#endif
                 xor     eax, eax
                 ret
 
 section         PEIEREXE
+#if UPX_VERSION_HEX >= 0x060000
+                // mov     ecx, 127
+                push    127; pop rcx
+                call    [rip + ExitProcess]
+                int     3
+#else
                 //      rcx contains garbage -> garbage return code
                 jmp     [rip + ExitProcess]
+#endif
+
 section         PEIMDONE
 imports_done:
                 add     rsp, 0x28
@@ -440,6 +466,12 @@ section         PEMAIN20
                 pop     rdi
                 pop     rsi
                 pop     rbx
+#if UPX_VERSION_HEX >= 0x060000
+                pop     rcx  // restore in-reg args
+                pop     rdx
+                pop     r8
+                pop     r9
+#endif
 
 // clear the dirty stack
 .macro          clearstack128  tmp_reg

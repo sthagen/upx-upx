@@ -123,6 +123,17 @@ void LeFile::writeFixupPageTable() {
 }
 
 void LeFile::readFixups() {
+    // The fixup page table stores one offset into the fixup record table per
+    // page, plus a terminating offset. The buffer sized below starts at the
+    // first offset, and the record walks (here via sofixups, in
+    // LeFile::countFixups, and in PackWcle::preprocessFixups) index it with
+    // those offsets. A nonzero first offset, or a non-monotonic table, lets a
+    // walk run past this buffer, so reject such a table before allocating.
+    if (get_le32(ifpage_table) != 0)
+        throwCantPack("bad fixup page table");
+    for (unsigned ic = 1; ic <= pages; ic++)
+        if (get_le32(ifpage_table + ic) < get_le32(ifpage_table + ic - 1))
+            throwCantPack("bad fixup page table");
     sofixups = get_le32(ifpage_table + pages) - get_le32(ifpage_table);
     ifixups = New(byte, sofixups);
     fif->seek(le_offset + ih.fixup_record_table_offset, SEEK_SET);
@@ -278,12 +289,17 @@ void LeFile::countFixups(unsigned *counts) const {
             throwCantPack("unsupported fixup record");
         switch (*fix) {
         case 2: // selector fixup
+            if (fix[4] == 0 || fix[4] > o)
+                throwCantPack("bad fixup object number");
             counts[o] += 9;
             fix += 5;
             break;
         case 0x12: // alias selector
             throwCantPack("16-bit selector alias fixup not yet supported");
+            break;
         case 5: // 16-bit offset
+            if (fix[4] == 0 || fix[4] > o)
+                throwCantPack("bad fixup object number");
             fix += (fix[1] & 0x10) ? 9 : 7;
             break;
         case 6: // 16:32 pointer
@@ -305,11 +321,14 @@ void LeFile::countFixups(unsigned *counts) const {
             break;
         }
         case 8: // 32-bit self relative fixup
+            if (fix[4] == 0 || fix[4] > o)
+                throwCantPack("bad fixup object number");
             counts[o + 1] += 4;
             fix += (fix[1] & 0x10) ? 9 : 7;
             break;
         default:
             throwCantPack("unsupported fixup record");
+            break;
         }
     }
     counts[o]++;        // extra space for 'ret'

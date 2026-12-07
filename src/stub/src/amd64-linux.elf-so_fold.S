@@ -23,13 +23,13 @@ NBPW= 8
 //   MATCH_07  envp
 
   section SO_HEAD
-PAGE_MASK: .quad 0xfffffffffffff000
+PAGE_MASK: .quad 0xfffffffffffff000  // updated at runtime
     .quad 0  // ? FIXME
 fold:
     pop %rbx  // MATCH_11  ptr unfolded code
+    lea 2*NBPW(%rbp),%arg2  // &{argc, argv, envp}
     pop %rbp  // MATCH_10  len unfolded code
     pop %arg1  // MATCH_14  &so_info
-    lea 2*NBPW(%rsp),%arg2  // &{argc, argv, envp}
     sub $MAX_ELF_HDR_64,%rsp; mov %rsp,%arg3  // space for Elf64_Ehdr and Elf64_Phdrs
     call upx_so_main  // (&so_info, &{argc, argv, envp}, elf_tmp); returns &escape_hatch
     add $MAX_ELF_HDR_64,%rsp
@@ -91,6 +91,7 @@ memset: .globl memset  // void *memset(void *s, int c, size_t n);
     pop %rax  // result
     ret
 
+my_memcpy: .globl my_memcpy
 memcpy: .globl memcpy  // void *memcpy(void *dst, void const *src, size_t n)
     push %rdi  // result = dst
     mov %edx,%eax; and $7,%eax  // n mod 8
@@ -192,8 +193,8 @@ ftruncate: .globl ftruncate
         push $__NR_ftruncate; 5: jmp 5f
 close: .globl close
         push $ __NR_close; 5: jmp 5f
-openat: .globl openat
-        push $ __NR_openat; 5: jmp 5f
+openat: .globl openat  // may fail: Android can deny /proc/self/auxv
+        movl $__NR_openat,%eax; syscall; ret  // sysgo would trap
 Pwrite: .globl Pwrite
 write: .globl write
         push $__NR_write; 5: jmp 5f

@@ -6,9 +6,9 @@ Idx Name          Size      VMA               LMA               File off  Algn  
   1 HUMF_L        05  0  0  045  2**0  CONTENTS
   2 UMF_LINUX     0f9  0  0  04c  2**2  CONTENTS
   3 SO_MAIN       0817  0  0  0150  2**4  CONTENTS
-  4 SO_HEAD       044  0  0  0967  2**0  CONTENTS
-  5 ptr_NEXT      0  0  0  09ab  2**0  CONTENTS
-  6 SO_TAIL       0fa  0  0  09ab  2**0  CONTENTS
+  4 SO_HEAD       043  0  0  0967  2**0  CONTENTS
+  5 ptr_NEXT      0  0  0  09aa  2**0  CONTENTS
+  6 SO_TAIL       0fb  0  0  09aa  2**0  CONTENTS
   7 EXP_HEAD      0e9  0  0  0aa5  2**0  CONTENTS
   8 NRV2E         0e8  0  0  0b8e  2**0  CONTENTS
   9 NRV2D         0db  0  0  0c76  2**0  CONTENTS
@@ -41,8 +41,8 @@ SYMBOL TABLE:
 0000000000000000 l    d  LZMA_DEC20 0 LZMA_DEC20
 000000000000005b g       SO_TAIL 0 Pmap
 0000000000000000 g       EXP_HEAD 0 f_expand
-0000000000000000         *UND* 0 my_memcpy
-000000000000003c g       SO_HEAD 0 get_page_mask
+000000000000001c g       SO_TAIL 0 my_memcpy
+000000000000003b g       SO_HEAD 0 get_page_mask
 00000000000000a3 g       SO_TAIL 0 munmap
 0000000000000014 g       EXP_TAIL 0 upx_mmap_and_fd
 00000000000003a0 g     F SO_MAIN 0ac fini_SELinux
@@ -55,15 +55,15 @@ SYMBOL TABLE:
 0000000000000000 g     F UMF_LINUX 0f9 upx_mmap_and_fd_linux
 0000000000000000 g     F SO_TAIL 0 eof
 000000000000044c g     F SO_MAIN 0b9 prep_SELinux
-00000000000000ba g       SO_TAIL 0 write
+00000000000000bb g       SO_TAIL 0 write
 0000000000000383 g     F SO_MAIN 01d PF_to_PROT
-00000000000000c2 g       SO_TAIL 0 memfd_create
-00000000000000be g       SO_TAIL 0 read
+00000000000000c3 g       SO_TAIL 0 memfd_create
+00000000000000bf g       SO_TAIL 0 read
 0000000000000013 g       SO_TAIL 0 memset
 0000000000000042 g       SO_TAIL 0 msync
 0000000000000011 g       SO_TAIL 0 my_bkpt
 0000000000000046 g       SO_TAIL 0 Pprotect
-00000000000000ba g       SO_TAIL 0 Pwrite
+00000000000000bb g       SO_TAIL 0 Pwrite
 0000000000000095 g       SO_TAIL 0 Punmap
 00000000000000a7 g       SO_TAIL 0 exit
 00000000000000b3 g       SO_TAIL 0 openat
@@ -130,7 +130,7 @@ OFFSET           TYPE              VALUE
 
 RELOCATION RECORDS FOR [SO_HEAD]:
 OFFSET           TYPE              VALUE
-0000000000000023 R_X86_64_PC32     upx_so_main+0xfffffffffffffffc
+0000000000000022 R_X86_64_PC32     upx_so_main+0xfffffffffffffffc
 
 RELOCATION RECORDS FOR [SO_TAIL]:
 OFFSET           TYPE              VALUE

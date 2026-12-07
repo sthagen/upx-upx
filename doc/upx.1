@@ -55,7 +55,7 @@
 .\" ========================================================================
 .\"
 .IX Title "UPX 1"
-.TH UPX 1 2026-08-27 "upx 5.2.1" " "
+.TH UPX 1 2026-11-26 "upx 5.3.1" " "
 .\" For nroff, turn off justification.  Always turn off hyphenation; it makes
 .\" way too many mistakes in technical documents.
 .if n .ad l
@@ -174,7 +174,50 @@ as compared to the first decompressed version.]
 .PP
 \&\fB\-o file\fR: write output to file
 .PP
-[ ...more docs need to be written... \- type `\fBupx \-\-help\fR' for now ]
+\&\fB\-v\fR: be verbose
+.PP
+\&\fB\-i\fR: info mode
+.PP
+\&\fB\-f\fR: force compression of suspicious files
+.PP
+\&\fB\-\-force\-overwrite\fR: force overwrite of output files
+.PP
+\&\fB\-\-link\fR: preserve hard links (Unix only) [USE WITH CARE]
+.PP
+\&\fB\-\-no\-link\fR: do not preserve hard links but rename files [default]
+.PP
+\&\fB\-\-no\-mode\fR: do not preserve file mode (aka permissions)
+.PP
+\&\fB\-\-no\-owner\fR: do not preserve file ownership
+.PP
+\&\fB\-\-no\-time\fR: do not preserve file timestamp
+.PP
+\&\fB\-\-no\-color\fR, \fB\-\-mono\fR, \fB\-\-color\fR, \fB\-\-no\-progress\fR: change the look of
+the terminal output
+.PP
+\&\fB\-\-no\-env\fR: ignore the \fBUPX\fR environment variable
+.PP
+\&\fB\-\-fileinfo\fR: show parameters of an already-compressed file
+.PP
+\&\fB\-\-lzma\fR: try LZMA [slower but tighter than NRV]
+.PP
+\&\fB\-\-no\-lzma\fR: do not use LZMA compression
+.PP
+\&\fB\-\-brute\fR: try all available compression methods & filters [slow]
+.PP
+\&\fB\-\-ultra\-brute\fR: try even more compression variants [very slow]
+.PP
+\&\fB\-\-all\-methods\fR: compress the program several times, using all available
+compression methods
+.PP
+\&\fB\-\-all\-filters\fR: compress the program several times, using all available
+preprocessing filters
+.PP
+Overlay handling options: \fB\-\-overlay=copy\fR, \fB\-\-overlay=strip\fR,
+\&\fB\-\-overlay=skip\fR. See the L/"OVERLAY HANDLING OPTIONS"> section below.
+.PP
+Options that are specific to a single executable format are documented in
+the L/"NOTES FOR THE SUPPORTED EXECUTABLE FORMATS"> section below.
 .SH "COMPRESSION LEVELS & TUNING"
 .IX Header "COMPRESSION LEVELS & TUNING"
 \&\fBUPX\fR offers ten different compression levels from \fB\-1\fR to \fB\-9\fR,
@@ -830,6 +873,18 @@ Extra options available for this executable format:
 .IX Subsection "NOTES FOR WIN32/PE"
 The PE support in \fBUPX\fR is quite stable now, but probably there are
 still some incompatibilities with some files.
+.PP
+Normally, unpacking rebuilds parts of a PE file, so the result may not
+be byte-identical to the original. Use \fB\-\-exact\fR when compressing if
+every byte needs to be restored. Retaining the original representation
+can increase the packed size; this information is compressed along with
+the program data. Older versions of \fBUPX\fR reject PE files packed with
+\&\fB\-\-exact\fR rather than unpacking them without the byte-identity guarantee.
+Relocation stripping is incompatible with exact mode.
+.PP
+Exact mode does not currently support EFI or WinCE ARM images, PE files
+without raw-backed sections, overlapping raw or virtual section data, or
+raw data extending beyond the aligned virtual end of the last section.
 .PP
 Because of the way \fBUPX\fR (and other packers for this format) works, you
 can see increased memory usage of your compressed files because the whole

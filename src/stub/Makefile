@@ -214,6 +214,7 @@ tc_objdump_disasm_options =
 # commands
 ECHO_e     = /bin/echo -e
 ECHO_E     = /bin/echo -E
+EXPAND     = expand
 PERL       = perl
 PYTHON2    = python2
 PYTHON3    = python3
@@ -280,7 +281,7 @@ define tc.default.f-embed_objinfo
 	$(call tc,objcopy) -R .text -R .data -R .bss -R .riscv.attributes \
 	    -R .comment -R .note -R .note.GNU-stack -R .reginfo \
 	    -R .mdebug.eabi32 -R .gcc_compiled_long32 $1
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) | $(EXPAND) > $1.disasm
 	$(call tc,objdump) -htr -w $1 | $(BLSQUEEZE) | sed \
 	  -e '1s/^.*: *file format/file format/' \
 	  -e 's/$(tab)/ /g' \
@@ -297,14 +298,13 @@ define tc.default.f-embed_objinfo_without_xstrip
 	    -R .comment -R .note -R .note.GNU-stack -R .reginfo \
 	    -R .gnu.attributes -R .MIPS.abiflags -R .riscv.attributes \
 	    -R .mdebug.eabi32 -R .gcc_compiled_long32 $1
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
 	$(call tc,objcopy) --strip-unneeded --keep-symbol=_start --keep-symbol=upx_main2 --keep-symbol=upx_so_main $1
 
 #
 # Disassemble for human readability
 # objdump
 #   -Dr disassemble-all, with interspersed relocations
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) | $(EXPAND) > $1.disasm
 #
 # Disassemble for post-processing by buildLinuxLoader()
 # objdump
@@ -337,7 +337,7 @@ define tc.default.f-embed_objinfo_without_xstrip_keep_dot_text
 # Disassemble for human readability
 # objdump
 #   -Dr disassemble-all, with interspersed relocations
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $1 | $(RTRIM) | $(EXPAND) > $1.disasm
 #
 # Disassemble for post-processing by buildLinuxLoader()
 # objdump
@@ -360,8 +360,8 @@ define tc.default.f-embed_objinfo_without_xstrip_keep_dot_text
 endef
 
 tc.default.f-objstrip-disasm.bin = @true
-tc.default.f-objstrip-disasm.o   = $(call tc,objdump) -dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
-tc.default.f-objstrip-disasm.obj = $(call tc,objdump) -dr $(tc_objdump_disasm_options) $1 | $(RTRIM) > $1.disasm
+tc.default.f-objstrip-disasm.o   = $(call tc,objdump) -dr $(tc_objdump_disasm_options) $1 | $(RTRIM) | $(EXPAND) > $1.disasm
+tc.default.f-objstrip-disasm.obj = $(call tc,objdump) -dr $(tc_objdump_disasm_options) $1 | $(RTRIM) | $(EXPAND) > $1.disasm
 define tc.default.f-objstrip
 	chmod a-x $1
 	$(call tc,objcopy) -R .comment -R .note -R .note.GNU-stack -R .reginfo $1
@@ -433,7 +433,6 @@ tc.amd64-linux.elf.gcc += -fno-exceptions -fno-asynchronous-unwind-tables
 tc.amd64-linux.elf.gcc += -Wall -W -Wcast-align -Wcast-qual -Wstrict-prototypes -Wwrite-strings -Werror
 
 amd64-linux.elf-entry.h: $(srcdir)/src/$$T.S
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 	$(call tc,gcc) -c -x assembler-with-cpp $< -o tmp/$T.bin
 	$(call tc,f-embed_objinfo,tmp/$T.bin)
 	$(call tc,bin2h) tmp/$T.bin $@
@@ -456,9 +455,9 @@ amd64-linux.elf-so_entry.h : $(srcdir)/src/amd64-linux.elf-so_entry.lds \
 amd64-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/$$T.o \
 	    tmp/amd64-expand.o \
+	    tmp/amd64-linux.elf-help_umf.o \
 	    tmp/amd64-linux.elf-upxfd_linux.o \
 	    tmp/amd64-linux.elf-main2.o
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 # FIXME: multiarch-ld-2.18 creates a huge file here, so use 2.17
 	multiarch-ld-2.17 -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
 	$(call tc,f-embed_objinfo_without_xstrip_keep_dot_text,tmp/$T.bin)
@@ -470,7 +469,6 @@ amd64-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/amd64-linux.elf-help_umf.o \
 	    tmp/amd64-linux.elf-upxfd_linux.o \
 	    tmp/amd64-linux.elf-so_main.o
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 # FIXME: multiarch-ld-2.18 creates a huge file here, so use 2.17
 	$(call tc,ld)     -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
 #	multiarch-ld-2.17 -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
@@ -492,12 +490,12 @@ tmp/amd64-linux.elf-help_umf.o : $(srcdir)/src/$$T.S
 tmp/amd64-linux.elf-upxfd_android.o : $(srcdir)/src/upxfd_android.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_ANDROID -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/amd64-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/amd64-linux.elf-fold.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@
@@ -636,12 +634,12 @@ arm.v4a-linux.elf-so_entry.h : src/arm.v4a-linux.elf-so_entry.lds \
 tmp/arm.v4a-linux.elf-upxfd_android.o : $(srcdir)/src/upxfd_android.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_ANDROID -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/arm.v4a-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 arm.v4a-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/$$T.o \
@@ -761,12 +759,12 @@ arm.v5a-linux.elf-so_entry.h : src/arm.v5a-linux.elf-so_entry.lds \
 tmp/arm.v5a-linux.elf-upxfd_android.o : $(srcdir)/src/upxfd_android.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_ANDROID -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/arm.v5a-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 arm.v5a-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/$$T.o \
@@ -870,9 +868,11 @@ arm64-linux.elf-so_entry.h: $(srcdir)/src/$$T.S
 arm64-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
             tmp/$$T.o \
             tmp/arm64-expand.o \
+            tmp/arm64-linux.elf-help_umf.o \
+            tmp/arm64-linux.elf-upxfd_linux.o \
             tmp/arm64-linux.elf-main2.o
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.bin | $(RTRIM) > tmp/$T.bin.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.bin | $(RTRIM) | $(EXPAND) > tmp/$T.bin.disasm
 	$(call tc,f-embed_objinfo_without_xstrip_keep_dot_text,tmp/$T.bin)
 	$(call tc,bin2h) tmp/$T.bin $@
 
@@ -882,7 +882,6 @@ arm64-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/arm64-linux.elf-help_umf.o \
 	    tmp/arm64-linux.elf-upxfd_linux.o \
 	    tmp/arm64-linux.elf-so_main.o
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 # FIXME: multiarch-ld-2.18 creates a huge file here, so use 2.17
 	$(call tc,ld)     -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
 #	multiarch-ld-2.17 -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
@@ -901,7 +900,7 @@ tmp/arm64-linux.elf-so_fold.o : $(srcdir)/src/$$T.S
 
 tmp/arm64-expand.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@
-	arm64-linux-objdump-2.25 -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) > tmp/$T.o.disasm
+	arm64-linux-objdump-2.25 -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$T.o.disasm
 
 tmp/arm64-linux.elf-help_umf.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@
@@ -909,7 +908,7 @@ tmp/arm64-linux.elf-help_umf.o : $(srcdir)/src/$$T.S
 tmp/arm64-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/arm64-linux.elf-main2.o : $(srcdir)/src/$$T.c $(srcdir)/src/amd64-linux.elf-main2.c
 	$(call tc,gcc) -c -Os $(srcdir)/src/arm64-linux.elf-main2.c -o $@
@@ -950,7 +949,6 @@ tc.arm64-win64.pe.objcopy  = arm64-linux-objcopy-2.25 -F elf64-littleaarch64
 tc.arm64-win64.pe.objdump  = arm64-linux-objdump-2.25
 
 arm64-win64.pe.h : $(srcdir)/src/$$T.S
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 	$(call tc,gcc) -c -x assembler-with-cpp $< -o tmp/$T.bin
 	$(call tc,f-embed_objinfo,tmp/$T.bin)
 	$(call tc,bin2h-c) tmp/$T.bin $@
@@ -1019,12 +1017,12 @@ armeb.v4a-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 tmp/armeb.v4a-linux.elf-upxfd_android.o : $(srcdir)/src/upxfd_android.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_ANDROID -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/armeb.v4a-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/armeb.v4a-expand.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@
@@ -1333,7 +1331,7 @@ i386-dos32.djgpp2.h : $(srcdir)/src/$$T.S
 
 i386-dos32.djgpp2-stubify.h : $(srcdir)/src/$$T.asm
 	$(call tc,djasm) --outtype=exe --gmtime=1070220810 --inname=stub.asm --outname=stub.h $< tmp/$T.bin
-	$(call tc,objdump) -b binary -m i8086 -D --start-address=0x254 tmp/$T.bin | $(RTRIM) > tmp/$T.bin.disasm
+	$(call tc,objdump) -b binary -m i8086 -D --start-address=0x254 tmp/$T.bin | $(RTRIM) | $(EXPAND) > tmp/$T.bin.disasm
 	$(call tc,bin2h) -q tmp/$T.bin $@
 
 # /***********************************************************************
@@ -1410,12 +1408,12 @@ i386-linux.elf-so_entry.h : $(srcdir)/src/i386-linux.elf-so_entry.lds \
 tmp/i386-linux.elf-upxfd_android.o : $(srcdir)/src/upxfd_android.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_ANDROID -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/i386-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 i386-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/$$T.o \
@@ -1623,7 +1621,6 @@ tc.mips.r3000-linux.elf.gcc += -Wall -W -Wcast-align -Wcast-qual -Wstrict-protot
 # No need for 'ld' because the only sections (ELFMAINX, ELFMAINZ) are both in elf-entry.S
 mips.r3000-linux.elf-entry.h : \
 	    $(srcdir)/src/$$T.S
-	@echo; echo TARGET: $@; echo
 	mipsel-linux-gcc-4.1.1 -E -meb -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
 	    -D__mips__  -D__MIPS__ -D_TARGET_LINUX_ $(srcdir)/src/$T.S \
 	    | mipsel-elf-as-20060406 -EB -O -mno-pdr  -o tmp/mips.r3000-linux.elf-entry.bin
@@ -1633,7 +1630,6 @@ mips.r3000-linux.elf-entry.h : \
 
 mips.r3000-linux.elf-so_entry.h : \
 	    $(srcdir)/src/$$T.S
-	@echo; echo TARGET: $@; echo
 	mipsel-linux-gcc-4.1.1 -E -meb -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
 	    -D__mips__  -D__MIPSEB__ -D_TARGET_LINUX_ $(srcdir)/src/$T.S \
 	    | mipsel-elf-as-20060406 -EB -O -mno-pdr  -o tmp/mips.r3000-linux.elf-so_entry.bin
@@ -1646,7 +1642,6 @@ mips.r3000-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/mips.r3000-linux.elf-main2.s \
 	    tmp/mips.r3000-linux.elf-upxfd_linux.s \
 	    src/mips.r3000-expand.S
-	@echo; echo TARGET: $@; echo
 	cat > tmp/mips.r3000-linux.elf-fold-2.S \
 	    src/mips.r3000-linux.elf-fold.S \
 	    tmp/mips.r3000-linux.elf-main2.s \
@@ -1659,7 +1654,7 @@ mips.r3000-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    | sed -e $$(cat src/dollar-dollar.sed) > tmp/mips.r3000-linux.elf-fold-3.S
 	# info: as-2.16.1 as used by gcc-4.1.1 does _not_ work`
 	$(call tc,as) -EB -march=r3000 tmp/mips.r3000-linux.elf-fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map  -o tmp/$T.bin \
 	     tmp/$T.o
@@ -1672,7 +1667,6 @@ mips.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/mips.r3000-linux.elf-so_main.s \
 	    tmp/mips.r3000-linux.elf-upxfd_linux.s \
 	    src/mips.r3000-expand.S
-	@echo; echo TARGET: $@; echo
 	cat > tmp/mips.r3000-linux.elf-so_fold-2.S \
 	    src/mips.r3000-linux.elf-so_fold.S \
 	    tmp/mips.r3000-linux.elf-so_main.s \
@@ -1685,7 +1679,7 @@ mips.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    | sed -e $$(cat src/dollar-dollar.sed) > tmp/mips.r3000-linux.elf-so_fold-3.S
 	# info: as-2.16.1 as used by gcc-4.1.1 does _not_ work`
 	mipsel-elf-as-20060406 -EB -march=r3000 tmp/mips.r3000-linux.elf-so_fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map  -o tmp/$T.bin \
 	     tmp/$T.o
@@ -1694,7 +1688,6 @@ mips.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	$(call tc,bin2h) tmp/$T.bin $@
 
 tmp/mips.r3000-linux.elf-main2.s : $(srcdir)/src/i386-linux.elf-main2.c
-	@echo; echo TARGET: $@; echo
 	cp $< tmp/mips.r3000-linux.elf-main2.c
 	( cd tmp; \
 	    mipsel-linux-gcc-4.1.1 -meb -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
@@ -1729,7 +1722,6 @@ tmp/mips.r3000-linux.elf-so_main.s : $(srcdir)/src/$$T.c $(srcdir)/src/i386-linu
 	        -e 's/[ \t]j[    \t]/  b /'
 
 tmp/mips.r3000-linux.elf-upxfd_linux.s : $(srcdir)/src/upxfd_linux.c
-	@echo; echo TARGET: $@; echo
 	cp $< tmp/mips.r3000-linux.elf-upxfd_linux.c
 	( cd tmp; \
 	    mipsel-linux-gcc-4.1.1 -mel -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
@@ -1787,7 +1779,6 @@ tc.mipsel.r3000-linux.elf.gcc += -Wall -W -Wcast-align -Wcast-qual -Wstrict-prot
 # No need for 'ld' because the only sections (ELFMAINX, ELFMAINZ) are both in elf-entry.S
 mipsel.r3000-linux.elf-entry.h : \
 	    $(srcdir)/src/$$T.S
-	@echo; echo TARGET: $@; echo
 	mipsel-linux-gcc-4.1.1 -E -mel -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
 	    -D__mips__  -D__MIPSEL__ -D_TARGET_LINUX_ $(srcdir)/src/$T.S \
 	    | mipsel-elf-as-20060406 -EL -O -mno-pdr  -o tmp/mipsel.r3000-linux.elf-entry.bin
@@ -1797,7 +1788,6 @@ mipsel.r3000-linux.elf-entry.h : \
 
 mipsel.r3000-linux.elf-so_entry.h : \
 	    $(srcdir)/src/$$T.S
-	@echo; echo TARGET: $@; echo
 	mipsel-linux-gcc-4.1.1 -E -mel -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
 	    -D__mips__  -D__MIPSEL__ -D_TARGET_LINUX_ $(srcdir)/src/$T.S \
 	    | mipsel-elf-as-20060406 -EL -O -mno-pdr  -o tmp/mipsel.r3000-linux.elf-so_entry.bin
@@ -1810,7 +1800,6 @@ mipsel.r3000-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/mipsel.r3000-linux.elf-main2.s \
 	    tmp/mipsel.r3000-linux.elf-upxfd_linux.s \
 	    src/mipsel.r3000-expand.S
-	@echo; echo TARGET: $@; echo
 	cat > tmp/mipsel.r3000-linux.elf-fold-2.S \
 	    src/mipsel.r3000-linux.elf-fold.S \
 	    tmp/mipsel.r3000-linux.elf-main2.s \
@@ -1823,7 +1812,7 @@ mipsel.r3000-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    | sed -e $$(cat src/dollar-dollar.sed) > tmp/mipsel.r3000-linux.elf-fold-3.S
 	# info: as-2.16.1 as used by gcc-4.1.1 does _not_ work`
 	$(call tc,as) -EL -march=r3000 tmp/mipsel.r3000-linux.elf-fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map  -o tmp/$T.bin \
 	     tmp/$T.o
@@ -1836,7 +1825,6 @@ mipsel.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/mipsel.r3000-linux.elf-so_main.s \
 	    tmp/mipsel.r3000-linux.elf-upxfd_linux.s \
 	    src/mipsel.r3000-expand.S
-	@echo; echo TARGET: $@; echo
 	cat > tmp/mipsel.r3000-linux.elf-so_fold-2.S \
 	    src/mipsel.r3000-linux.elf-so_fold.S \
 	    tmp/mipsel.r3000-linux.elf-so_main.s \
@@ -1849,7 +1837,7 @@ mipsel.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    | sed -e $$(cat src/dollar-dollar.sed) > tmp/mipsel.r3000-linux.elf-so_fold-3.S
 	# info: as-2.16.1 as used by gcc-4.1.1 does _not_ work`
 	$(call tc,as) -EL -march=r3000 tmp/mipsel.r3000-linux.elf-so_fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map  -o tmp/$T.bin \
 	     tmp/$T.o
@@ -1858,8 +1846,6 @@ mipsel.r3000-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	$(call tc,bin2h) tmp/$T.bin $@
 
 tmp/mipsel.r3000-linux.elf-main2.s : $(srcdir)/src/$$T.c $(srcdir)/src/i386-linux.elf-main2.c
-	@echo; echo TARGET: $@; echo
-	@echo PATH= $$PATH
 	mipsel-linux-gcc-4.1.1 -S -D__mips__ -D__MIPSEL__ -D_TARGET_LINUX_ -O \
 		-march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD -MT \
 		-fno-exceptions -fno-asynchronous-unwind-tables \
@@ -1899,7 +1885,6 @@ tmp/mipsel.r3000-linux.elf-so_main.s : $(srcdir)/src/$$T.c $(srcdir)/src/i386-li
 	        -e 's/[ \t]j[    \t]/  b /'
 
 tmp/mipsel.r3000-linux.elf-upxfd_linux.s : $(srcdir)/src/upxfd_linux.c
-	@echo; echo TARGET: $@; echo
 	cp $< tmp/mipsel.r3000-linux.elf-upxfd_linux.c
 	( cd tmp; \
 	    mipsel-linux-gcc-4.1.1 -mel -march=r3000 -mno-abicalls -mabi=eabi -G0 -nostdinc -MMD \
@@ -2047,7 +2032,7 @@ tmp/powerpc-linux.elf-help_umf.o : $(srcdir)/src/$$T.S
 tmp/powerpc-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	$(call tc,gcc) -c -O $< -o $@
 	$(call tc,objcopy) --rename-section .text=UMF_LINUX -R .comment -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/powerpc-expand.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@
@@ -2169,7 +2154,7 @@ powerpc64le-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	      sed -e '/\.section\s*"\.toc","aw"/d' \
 	          -e '/\.section\s*"\.opd","aw"/,/\.previous/{ /:/P ; d }'
 	$(call tc,gcc) -c tmp/powerpc64le-linux.elf-fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map  -o tmp/$T.bin \
 	     tmp/$T.o
@@ -2216,10 +2201,14 @@ powerpc64-linux.elf-entry.h : $(srcdir)/src/$$T.S
 
 powerpc64-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	    $(srcdir)/src/$$T.S \
+	    src/powerpc64-linux.elf-help_umf.S \
+	    tmp/powerpc64-linux.elf-upxfd_linux.s \
 	    tmp/powerpc64-linux.elf-main2.s \
 	    src/powerpc64-expand.S
 	cat > tmp/powerpc64-linux.elf-fold-2.S \
 	    src/powerpc64-linux.elf-fold.S \
+	    src/powerpc64-linux.elf-help_umf.S \
+	    tmp/powerpc64-linux.elf-upxfd_linux.s \
 	    tmp/powerpc64-linux.elf-main2.s \
 	    src/powerpc64-expand.S
 	(cd tmp; ln -sf ../src/arch arch)
@@ -2237,7 +2226,7 @@ powerpc64-linux.elf-fold.h : $(srcdir)/src/$$T.lds \
 	      sed -e '/\.section\s*"\.toc","aw"/d' \
 	          -e '/\.section\s*"\.opd","aw"/,/\.previous/{ /:/P ; d }'
 	$(call tc,gcc) -c tmp/powerpc64-linux.elf-fold-3.S -o tmp/$T.o
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o > tmp/$@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) tmp/$T.o | $(RTRIM) | $(EXPAND) > tmp/$@.disasm
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $(srcdir)/src/$T.S
 	$(call tc,ld) -r -T $(srcdir)/src/$T.lds -Map tmp/$T.map -o tmp/$T.bin \
 	     tmp/$T.o
@@ -2255,6 +2244,15 @@ tmp/powerpc64-linux.elf-main2.s : $(srcdir)/src/$$T.c $(srcdir)/src/amd64-linux.
 	        -e 's/[ \t]jal[ \t]/	bal /' \
 		  >$@
 
+tmp/powerpc64-linux.elf-upxfd_linux.s : $(srcdir)/src/upxfd_linux.c
+	$(call tc,gcc) -S -O $< -o - \
+	    | sed -e '/^\t\.file\t/d' \
+	          -e 's/L[0-9][0-9]*/L8&/g' \
+	          -e $$(cat src/dollar-dollar.sed) \
+	        -e 's/[ \t]j[ \t][ \t]*$$31/	jr $$31/' \
+	        -e 's/[ \t]j[ \t]/	b /' \
+	        -e 's/[ \t]jal[ \t]/	bal /' \
+		  >$@
 
 # /***********************************************************************
 # // powerpc64le-linux.kernel.vmlinux
@@ -2335,7 +2333,6 @@ riscv64-linux.elf-so_fold.h : $(srcdir)/src/$$T.lds \
 	    tmp/riscv64-linux.elf-upxfd_linux.o \
 	    tmp/$$T.o \
 	    tmp/riscv64-linux.elf-so_main.o
-	@echo; echo TARGET=$@  PATH=$(PATH); echo
 	$(call tc,ld) -r -Map tmp/$T.map $(filter %.o,$^) -o tmp/$T.bin
 	ls -l tmp/$T.bin
 	$(call tc,gpp_mkdep) --mode=c --MMD=$@ --MF=tmp/$T.d $<
@@ -2377,7 +2374,7 @@ tmp/riscv64-linux.elf-upxfd_linux.o : $(srcdir)/src/upxfd_linux.c
 	    | $(call tc,gcc) -c -x assembler-with-cpp - -o $@
 	$(call tc,objcopy) --strip-unneeded --rename-section .text=UMF_LINUX \
 	    -R .riscv.attributes -R .data -R .bss -R .note.GNU-stack $@
-	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) > $@.disasm
+	$(call tc,objdump) -Dr $(tc_objdump_disasm_options) $@ | $(RTRIM) | $(EXPAND) > $@.disasm
 
 tmp/riscv64-expand.o : $(srcdir)/src/$$T.S
 	$(call tc,gcc) -c $< -o $@

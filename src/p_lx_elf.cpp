@@ -875,8 +875,8 @@ off_t PackLinuxElf64::pack3(OutputFile *fo, Filter &ft)
                     }
                 }
                 else if (xct_off < ioff) { // Slide subsequent PT_LOAD.
-                    if ((1u<<12) < align
-                    &&  Elf64_Ehdr::EM_X86_64 == e_machine  // FIXME: other $ARCH ?
+                    if (!saved_opt_android_shlib  // do not change Android 16K aligned
+                    && (1u<<12) < align  // but do trim 2MB pages on AMD64 (non-Android)
                     ) {
                         align = 1u<<12;
                         set_te64(&phdr->p_align, align);
@@ -1269,6 +1269,7 @@ PackLinuxElf64arm::getFilters() const
 {
     static const int filters[] = {
         0x52,
+        0x53,
     FT_END };
     return filters;
 }
@@ -1844,6 +1845,13 @@ PackLinuxElf64::buildLinuxLoader(
                 "LZMA_DAISY,LZMA_ELF00,LZMA_DEC20,LZMA_DEC30");
         }
         len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "EXP_TAIL");
+        // EXP_TAIL ends at the upx_mmap_and_fd label, which main2.c calls when
+        // the escape hatch does not fit on the last page of .text.
+        // powerpc64 has upx_mmap_and_fd_linux in .text, not in UMF_LINUX.
+        len += snprintf(&sec[len], sizeof(sec) - len, ",%s",
+            (this->e_machine==Elf64_Ehdr::EM_PPC64)
+                ? "HUMF_L"
+                : "HUMF_L,UMF_LINUX");
         if (hasLoaderSection("SYSCALLS")) {
             len += snprintf(&sec[len], sizeof(sec) - len, ",%s", "SYSCALLS");
         }
@@ -2484,6 +2492,14 @@ PackLinuxElf32::invert_pt_dynamic(Elf32_Dyn const *dynp, u32_t headway)
     if (v_sym) {
         v_sym = elf_get_offset_from_address(get_te32(&dynp0[-1+ v_sym].d_val));
     }
+    // elf_find_table_size() trusts SHT_DYNSYM.sh_size, which is not bounded
+    // against the file, so symnum_max can claim a DT_SYMTAB that runs past EOF.
+    // Reject it here, else callees that only check "symnum < symnum_max"
+    // (calls_crt1, canPack_Shdr, elf_lookup) read dynsym[] out of bounds.
+    if (symnum_max && v_sym && v_sym < file_size_u
+    &&  (file_size_u - v_sym) / sizeof(Elf32_Sym) < symnum_max) {
+        throwCantPack("bad DT_SYMTAB size %#x", symnum_max);
+    }
     unsigned v_hsh = dt_table[Elf32_Dyn::DT_HASH];
     if (v_hsh) {
         v_hsh = elf_get_offset_from_address(get_te32(&dynp0[-1+ v_hsh].d_val));
@@ -3041,12 +3057,13 @@ bad:
         }
         unsigned const n = get_te32(&shdr->sh_size) / sizeof(Elf32_Dyn);
         Elf32_Dyn *dynp = (Elf32_Dyn *)&file_image[get_te32(&shdr->sh_offset)];
-        for (; Elf32_Dyn::DT_NULL != dynp->d_tag; ++dynp) {
+        Elf32_Dyn const *const last = n + dynp;  // end of SHT_DYNAMIC
+        for (; dynp < last && Elf32_Dyn::DT_NULL != dynp->d_tag; ++dynp) {
             if (upx_dt_init == get_te32(&dynp->d_tag)) {
                 break;  // re-found DT_INIT
             }
         }
-        if ((1+ dynp) < (n+ dynseg)) { // not the terminator, so take it
+        if ((1+ dynp) < last) { // not the terminator, so take it
             user_init_va = get_te32(&dynp->d_val);  // 0 if (0==upx_dt_init)
             set_te32(&dynp->d_tag, upx_dt_init = Elf32_Dyn::DT_INIT);
             user_init_off = (char const *)&dynp->d_val - (char const *)&file_image[0];
@@ -3203,12 +3220,13 @@ upx_uint64_t PackLinuxElf64::canPack_Shdr(Elf64_Phdr const *pload_x0)
         }
         unsigned const n = sh_size / sizeof(Elf64_Dyn);
         Elf64_Dyn *dynp = (Elf64_Dyn *)&file_image[sh_offset];
-        for (; Elf64_Dyn::DT_NULL != dynp->d_tag; ++dynp) {
+        Elf64_Dyn const *const last = n + dynp;  // end of SHT_DYNAMIC
+        for (; dynp < last && Elf64_Dyn::DT_NULL != dynp->d_tag; ++dynp) {
             if (upx_dt_init == get_te64(&dynp->d_tag)) {
                 break;  // re-found DT_INIT
             }
         }
-        if ((1+ dynp) < (n+ dynseg)) { // not the terminator, so take it
+        if ((1+ dynp) < last) { // not the terminator, so take it
             user_init_va = get_te64(&dynp->d_val);  // 0 if (0==upx_dt_init)
             set_te64(&dynp->d_tag, upx_dt_init = Elf64_Dyn::DT_INIT);
             user_init_off = (char const *)&dynp->d_val - (char const *)&file_image[0];
@@ -5492,7 +5510,7 @@ unsigned PackLinuxElf32::find_LOAD_gap(
     unsigned const nph
 )
 {
-    if (!is_LOAD(&phdr[k])) {
+    if (!is_LOAD(&phdr[k]) || 0 == get_te32(&phdr[k].p_filesz)) {
         return 0;
     }
     unsigned const hi = get_te32(&phdr[k].p_offset) +
@@ -5509,7 +5527,7 @@ unsigned PackLinuxElf32::find_LOAD_gap(
         if (k==j) {
             break;
         }
-        if (is_LOAD(&phdr[j])) {
+        if (is_LOAD(&phdr[j]) && 0 != get_te32(&phdr[j].p_filesz)) {
             unsigned const t = get_te32(&phdr[j].p_offset);
             if ((t - hi) < (lo - hi)) {
                 lo = t;
@@ -5870,7 +5888,7 @@ unsigned PackLinuxElf64::find_LOAD_gap(
     unsigned const nph
 )
 {
-    if (!is_LOAD(&phdr[k])) {
+    if (!is_LOAD(&phdr[k]) || 0 == get_te64(&phdr[k].p_filesz)) {
         return 0;
     }
     unsigned const hi = get_te64(&phdr[k].p_offset) +
@@ -5887,7 +5905,7 @@ unsigned PackLinuxElf64::find_LOAD_gap(
         if (k==j) {
             break;
         }
-        if (is_LOAD(&phdr[j])) {
+        if (is_LOAD(&phdr[j]) && 0 != get_te64(&phdr[j].p_filesz)) {
             unsigned const t = get_te64(&phdr[j].p_offset);
             if ((t - hi) < (lo - hi)) {
                 lo = t;
@@ -6335,6 +6353,15 @@ unsigned PackLinuxElf32::forward_Shdrs(OutputFile *fo, Elf32_Ehdr *const eho)
         MemBuffer mb_shstrings(100 + 2*get_te32(&sh_in[e_shstrndx].sh_size));
         char *ptr_shstrings = (char *)&mb_shstrings[0];
         *ptr_shstrings++ = '\0';
+        // Bound the forwarded names: the source .shstrtab (sh_name indexes into
+        // untrusted file bytes) and the destination buffer sized above.
+        unsigned const shstrtab_off = get_te32(&shdri[e_shstrndx].sh_offset);
+        unsigned const shstrtab_sz = (file_size_u32 <= shstrtab_off) ? 0u
+            : umin((unsigned) get_te32(&shdri[e_shstrndx].sh_size),
+                   (unsigned) (file_size_u32 - shstrtab_off));
+        char const *const shstrtab_end = shstrtab + shstrtab_sz;
+        char const *const shstrings_end =
+            (char const *) &mb_shstrings[0] + mb_shstrings.getSize();
 
         memset(sh_out, 0, sizeof(*sh_out));  // blank sh_out[0]
         ++sh_in; ++sh_out; unsigned n_sh_out = 1;
@@ -6426,6 +6453,8 @@ unsigned PackLinuxElf32::forward_Shdrs(OutputFile *fo, Elf32_Ehdr *const eho)
                 // Will be forwarded, but needs a name.
                 set_te32(&sh_out->sh_name, ptr_shstrings - (char *)mb_shstrings.getVoidPtr());
                 do { // stupid MSVC lacks stpcpy()
+                    if (shstrings_end <= ptr_shstrings || shstrtab_end <= name)
+                        throwCantPack("bad shstrtab");
                     *ptr_shstrings++ = *name;
                 } while (*name++);
                 ++sh_out; ++n_sh_out;  // actually commit the fowarding
@@ -6487,8 +6516,9 @@ unsigned PackLinuxElf64::forward_Shdrs(OutputFile *fo, Elf64_Ehdr *const eho)
         return 0;
     }
     unsigned penalty = total_out;
-    if (Elf64_Ehdr::EM_AARCH64 == e_machine
-    &&  saved_opt_android_shlib) { // Forward select _Shdr
+    if ((Elf64_Ehdr::EM_AARCH64 == e_machine
+      || Elf64_Ehdr::EM_X86_64  == e_machine)
+    && saved_opt_android_shlib) { // Forward select _Shdr
         // Keep _Shdr for rtld data (below xct_off).
         // Discard _Shdr for compressed regions, except ".text" for gdb.
         // Keep _Shdr with SHF_WRITE.
@@ -6939,7 +6969,8 @@ PackLinuxElf64::unRela64(
             if (R_AARCH64_JUMP_SLOT == r_type) {
                 ++n_jmp_slot;
                 // .rela.plt contains offset of the "first time" target
-                if (jump_slots.getSize() < (r_offset - plt_va)) {
+                if (jump_slots.getSize() < (r_offset - plt_va)
+                ||  jump_slots.getSize() - (r_offset - plt_va) < sizeof(upx_uint64_t)) {
                     throwInternalError("bad r_offset for jump_slots");
                 }
                 // really upx_uint64_t *, but clang makes it hard to say that
@@ -8364,9 +8395,11 @@ Elf32_Dyn const *
 PackLinuxElf32::elf_has_dynamic(unsigned int key) const
 {
     Elf32_Dyn const *dynp= dynseg;
-    if (dynp)
-    for (; Elf32_Dyn::DT_NULL!=dynp->d_tag; ++dynp) if (get_te32(&dynp->d_tag)==key) {
-        return dynp;
+    if (dynp) {
+        Elf32_Dyn const *const last = (Elf32_Dyn const *)(sz_dynseg + (char const *)dynseg);
+        for (; dynp < last && Elf32_Dyn::DT_NULL!=dynp->d_tag; ++dynp) if (get_te32(&dynp->d_tag)==key) {
+            return dynp;
+        }
     }
     return nullptr;
 }
@@ -8521,9 +8554,11 @@ Elf64_Dyn const *
 PackLinuxElf64::elf_has_dynamic(unsigned int key) const
 {
     Elf64_Dyn const *dynp= dynseg;
-    if (dynp)
-    for (; Elf64_Dyn::DT_NULL!=dynp->d_tag; ++dynp) if (get_te64(&dynp->d_tag)==key) {
-        return dynp;
+    if (dynp) {
+        Elf64_Dyn const *const last = (Elf64_Dyn const *)(sz_dynseg + (char const *)dynseg);
+        for (; dynp < last && Elf64_Dyn::DT_NULL!=dynp->d_tag; ++dynp) if (get_te64(&dynp->d_tag)==key) {
+            return dynp;
+        }
     }
     return nullptr;
 }
@@ -8701,6 +8736,14 @@ PackLinuxElf64::invert_pt_dynamic(Elf64_Dyn const *dynp, upx_uint64_t headway)
     unsigned v_sym = dt_table[Elf64_Dyn::DT_SYMTAB];
     if (v_sym) {
         v_sym = elf_get_offset_from_address(get_te64(&dynp0[-1+ v_sym].d_val));
+    }
+    // elf_find_table_size() trusts SHT_DYNSYM.sh_size, which is not bounded
+    // against the file, so symnum_max can claim a DT_SYMTAB that runs past EOF.
+    // Reject it here, else callees that only check "symnum < symnum_max"
+    // (calls_crt1, canPack_Shdr, elf_lookup) read dynsym[] out of bounds.
+    if (symnum_max && v_sym && v_sym < file_size_u
+    &&  (file_size_u - v_sym) / sizeof(Elf64_Sym) < symnum_max) {
+        throwCantPack("bad DT_SYMTAB size %#x", symnum_max);
     }
 
     unsigned v_hsh = dt_table[Elf64_Dyn::DT_HASH];

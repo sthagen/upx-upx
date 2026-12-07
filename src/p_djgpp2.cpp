@@ -164,10 +164,13 @@ int PackDjgpp2::readFileHeader() {
         fi->readx(magic, 8);
         if (memcmp("go32stub", magic, 8) != 0)
             return 0; // not V2 image
+        coff_offset = 512 * get_le16(&dos_hdr.e_cp);
+        if (get_le16(&dos_hdr.e_cblp) != 0)
+            coff_offset += get_le16(&dos_hdr.e_cblp) - 512;
+    } else {
+        // no stub: the COFF header is at the start (and the bytes above aren't DOS fields)
+        coff_offset = 0;
     }
-    coff_offset = 512 * get_le16(&dos_hdr.e_cp);
-    if (get_le16(&dos_hdr.e_cblp) != 0)
-        coff_offset += get_le16(&dos_hdr.e_cblp) - 512;
     fi->seek(coff_offset, SEEK_SET);
     if (fi->read(&coff_hdr, sizeof(coff_hdr)) != sizeof(coff_hdr))
         throwCantPack("skipping djgpp symlink");
@@ -377,7 +380,8 @@ void PackDjgpp2::unpack(OutputFile *fo) {
     bss = &chdr->sh[2];
 
     const unsigned hdrsize = 20 + 28 + mem_size(sizeof(external_scnhdr_t), chdr->f_nscns);
-    if (hdrsize < sizeof(coff_hdr) || hdrsize > text->scnptr || hdrsize > ph.u_len)
+    if (hdrsize < sizeof(coff_hdr) || hdrsize > text->scnptr || hdrsize > ph.u_len ||
+        data->size > ph.u_len)
         throwCantUnpack("coff header error");
 
     unsigned addvalue;

@@ -82,7 +82,7 @@ public:
 
 protected:
     InputFile *const fi; // reference
-    // multiple names for "file_size" to avoid casts; limited by UPX_RSIZE_MAX
+    // multiple names for "file_size" to avoid casts; limited by UPX_RSIZE_MAX/UPX_RSIZE_MAX_NOCOMP
     union {                          // unnamed union
         const upx_int64_t file_size; // must get set by constructor
         const upx_uint64_t file_size_u;
@@ -253,8 +253,8 @@ protected:
     // relocation util [see packer_r.cpp]
     static unsigned optimizeReloc(unsigned relocnum, SPAN_P(byte) relocs, SPAN_S(byte) out,
                                   SPAN_P(byte) image, unsigned image_size, int bits, bool bswap,
-                                  int *big);
-    static unsigned unoptimizeReloc(SPAN_S(const byte) & in, MemBuffer &out, SPAN_P(byte) image,
+                                  int *big, bool allow_exact = false);
+    static unsigned unoptimizeReloc(SPAN_S(const byte) & in, MemBuffer &mb_out, SPAN_P(byte) image,
                                     unsigned image_size, int bits, bool bswap);
 
     // TE - Target Endianness abstraction
@@ -263,7 +263,7 @@ protected:
     inline unsigned get_te16(const void *p) const noexcept { return bele->get16(p); }
     inline unsigned get_te32(const void *p) const noexcept { return bele->get32(p); }
     inline unsigned get_te64_32(const void *p) const may_throw {
-        upx_uint64_t v = bele->get64(p);
+        const upx_uint64_t v = bele->get64(p);
         if very_unlikely ((v >> 32) != 0)
             throwCantPack("64-bit value too big %#llx", v);
         return (unsigned) v;
@@ -301,7 +301,7 @@ protected:
     }
     template <class T, class = enable_if_te64<T> >
     inline unsigned get_te64_32(const T *p) const may_throw {
-        upx_uint64_t v = bele->get64(p);
+        const upx_uint64_t v = bele->get64(p);
         if very_unlikely ((v >> 32) != 0)
             throwCantPack("64-bit value too big %#llx", v);
         return (unsigned) v;

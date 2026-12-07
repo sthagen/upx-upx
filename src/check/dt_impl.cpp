@@ -68,6 +68,20 @@
 #endif
 #endif
 
+#if defined(_MSC_VER) && (_MSC_VER >= 1944)
+// C5285: cannot declare a specialization for 'template name': template argument
+#pragma warning(disable : 5285) // Specializing template std::tuple is forbidden
+#endif
+
+#if 1
+#include <climits>
+#include <cfloat>
+#include <cmath>
+#if !defined(DBL_EPSILON)
+#define DBL_EPSILON (3.0e-16)
+#endif
+#endif
+
 // NOLINTBEGIN(bugprone-unintended-char-ostream-output)
 #include <doctest/doctest/parts/doctest.cpp>
 // NOLINTEND(bugprone-unintended-char-ostream-output)

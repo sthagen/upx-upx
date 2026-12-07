@@ -27,7 +27,7 @@ else()
     cmake_minimum_required(VERSION "3.8" FATAL_ERROR) # CMake >= 3.8 is needed for CXX_STANDARD 17
 endif()
 
-set(UPX_VERSION_STRING "5.2.1") # this should match src/version.h
+set(UPX_VERSION_STRING "5.3.1") # this should match src/version.h
 
 # support functions and some utility
 include("${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/functions.cmake")
@@ -472,6 +472,41 @@ if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
         #   is supported by UPX!
         include("${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/self_pack_test.cmake")
         upx_self_pack_test()
+    endif()
+    if(WIN32 AND NOT UPX_CONFIG_DISABLE_SELF_PACK_TEST)
+        add_library(upx-test-pe-exact-dll SHARED
+                    misc/testsuite/pe_exact_dll.c)
+        set_target_properties(upx-test-pe-exact-dll PROPERTIES PREFIX "")
+        add_executable(upx-test-pe-exact-tls-exe
+                       misc/testsuite/pe_exact_tls_exe.c)
+        foreach(test_target IN ITEMS upx-test-pe-exact-dll upx-test-pe-exact-tls-exe)
+            if(NOT UPX_CONFIG_DISABLE_C_STANDARD)
+                set_property(TARGET ${test_target} PROPERTY C_STANDARD 11)
+            endif()
+            if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND GNU_FRONTEND)
+                target_compile_options(${test_target} PRIVATE -fno-emulated-tls)
+            endif()
+        endforeach()
+        add_executable(upx-test-pe-exact-dll-loader
+                       misc/testsuite/pe_exact_dll_loader.c)
+        add_executable(upx-test-pe-exact-fixture
+                       misc/testsuite/pe_exact_fixture.cpp)
+        if(NOT UPX_CONFIG_DISABLE_C_STANDARD)
+            set_property(TARGET upx-test-pe-exact-dll-loader PROPERTY C_STANDARD 11)
+        endif()
+        if(NOT UPX_CONFIG_DISABLE_CXX_STANDARD)
+            set_property(TARGET upx-test-pe-exact-fixture PROPERTY CXX_STANDARD 17)
+        endif()
+        foreach(test_target IN ITEMS upx-test-pe-exact-dll upx-test-pe-exact-dll-loader
+                                     upx-test-pe-exact-fixture upx-test-pe-exact-tls-exe)
+            if(MSVC_FRONTEND)
+                target_compile_options(${test_target} PRIVATE ${warn_WN} ${warn_WX})
+            elseif(GNU_FRONTEND)
+                target_compile_options(${test_target} PRIVATE ${warn_Wall} ${warn_Werror})
+            endif()
+        endforeach()
+        include("${CMAKE_CURRENT_SOURCE_DIR}/misc/cmake/pe_exact_test.cmake")
+        upx_pe_exact_test()
     endif()
 else()
     message(STATUS "CMAKE_CROSSCOMPILING = ON")

@@ -29,6 +29,7 @@
 *  <jreiser@users.sourceforge.net>
 */
 
+#include "../../version.h"
 #include "arch/arm64/v8/macros.S"
 
 // AArch64 win64/pe loader.  Faithful transliteration of amd64-win64.pe.S
@@ -66,6 +67,15 @@
 9:
 .endm
 
+// JMPADDR label -- terminal branch to runtime VA of UPX-linker symbol `label`
+.macro JMPADDR lbl
+        adr     x17, 8f
+        ldrsw   x16, [x17]
+        add     x17, x17, x16
+        br      x17
+8:      .word   \lbl - .
+.endm
+
 .arch armv8-a
 
 // =============
@@ -73,13 +83,34 @@
 // =============
 
 section START
+section PEISDLL1
+        cmp     w1, #1                           // 1 == DLL_PROCESS_ATTACH
+        b.eq    .Lprocess_attach
+        JMPADDR original_entry
+.Lprocess_attach:
+
 section PEMAIN01
+//#if UPX_VERSION_HEX >= 0x060000
+        stp     x0, x1, [sp, #-4*NBPW]!  // save in-reg arss
+        stp     x2, x3, [sp, # 2*NBPW]
+//#endif
         stp     x29, x30, [sp, #-32]!
         stp     x19, x20, [sp, #16]
 
         LDADDR  x20, start_of_compressed        // x20 = xsrc (VA compressed)
         LDVAL   x9,  start_of_uncompressed
         add     x19, x20, x9                    // x19 = xdst (VA decompressed region)
+
+// Windows initializes the TLS index before entry, possibly overwriting
+// compressed data. Restore the correct compressed bytes now, then restore
+// the TLS index afterward in PETLSHAK2.
+section PETLSHAK
+        LDVAL   x9, tls_address
+        add     x9, x19, x9
+        ldr     w10, [x9]
+        stp     x9, x10, [sp, #-16]!
+        LDVAL   x11, tls_value
+        str     w11, [x9] // restore compressed data overwritten by the TLS index
 
 section PEMAIN02
         // In-place (overlapping) decompression: the packer's
@@ -91,6 +122,8 @@ section PEMAIN02
         mov     x2, x19                         // dst = xdst
         sub     sp, sp, #16
         mov     x3, sp                          // &u_len scratch slot
+        LDVAL   x9, sizeof_image
+        str     x9, [x3]                        // LZMA consumes the expected output size
         mov     w4, wzr                         // NO_METHOD_CHECK: method unused
         // fall through into the one decompressor-call section the linker adds
 
@@ -103,9 +136,29 @@ section PECALL2D
         bl      ucl_nrv2d_decompress_32
 section PECALL2E
         bl      ucl_nrv2e_decompress_32
+section PECALLLZ
+        bl      lzma_decode
 
 section PEMAIN10
         add     sp, sp, #16                     // discard &u_len slot
+
+section PETLSHAK2                               // restore the TLS index
+        ldp     x9, x10, [sp], #16
+        str     w10, [x9]
+
+// =============
+// ============= FILTER
+// =============
+
+section PEFILTER
+        LDVAL   x9, filter_buffer_start
+        add     x0, x19, x9
+        LDVAL   x1, filter_length
+        mov     w2, w9                          // B/BL use the raw code offset
+        LDVAL   x3, filter_id
+#define FILTER_ADDVALUE 1
+#include "arch/arm64/v8/bxx.S"
+#undef FILTER_ADDVALUE
 
 // =============
 // ============= IMPORTS  (x19 = xdst base, "rsi")
@@ -233,7 +286,11 @@ section PETLSC
 section PEDOJUMP
         ldp     x19, x20, [sp, #16]
         ldp     x29, x30, [sp], #32
-        b       original_entry
+//#if UPX_VERSION_HEX >= 0x060000
+        ldp     x2, x3, [sp,  #2*NBPW]  // restore in-reg args
+        ldp     x0, x1, [sp], #4*NBPW
+//#endif
+        JMPADDR original_entry
 
 // =============
 // ============= DECOMPRESSION  (callable; reached only via bl above)
@@ -268,6 +325,12 @@ section NRV2D
 section NRV2E
 #include "arch/arm64/v8/nrv2e_d32.S"
 
+// The LZMA decoder is a subroutine here. Its normal AArch64 tail performs
+// cache maintenance directly, which is not permitted from Windows EL0.
+#define NO_SYNC_CACHE 1
+#include "arch/arm64/v8/lzma_d.S"
+#undef NO_SYNC_CACHE
+
 // =============
 // ============= TLS callback support, part 2 (the handler)
 // =============
@@ -278,6 +341,10 @@ section NRV2E
 
 section PETLSC2
         ret                                     // patched to NOP by PETLSC
+//#if UPX_VERSION_HEX >= 0x060000
+        stp     x0, x1, [sp, #-4*NBPW]!  // save in-reg args
+        stp     x2, x3, [sp, # 2*NBPW]
+//#endif
         stp     x29, x30, [sp, #-48]!
         stp     x19, x20, [sp, #16]
         stp     x21, x22, [sp, #32]
@@ -297,12 +364,14 @@ section PETLSC2
         ldp     x21, x22, [sp, #32]
         ldp     x19, x20, [sp, #16]
         ldp     x29, x30, [sp], #48
+//#if UPX_VERSION_HEX >= 0x060000
+        ldp     x2, x3, [sp,  #2*NBPW]  // restore in-reg args
+        ldp     x0, x1, [sp], #4*NBPW
+//#endif
         ret
 
-// Data-only, never executed (placed after PEDOJUMP).  The base packer calls
-// defineFilterSymbols() unconditionally; with no filter active it defines
-// filter_length/filter_cto, so those external symbols must exist somewhere in
-// the linked image even though this loader applies no filter yet.
+// Data-only, never executed. These relocations register the filter symbols
+// with the UPX linker before UPX1HEAD is added.
 section PEFILTSYM
         .word   filter_length
         .word   filter_cto

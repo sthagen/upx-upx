@@ -25,7 +25,7 @@ env:
 
 jobs:
   job-llvm-mingw-arm64: # uses cmake + make
-    if: github.repository_owner == 'upx'
+    #if: github.repository_owner == 'upx'
     strategy:
       fail-fast: false
       matrix:
@@ -53,11 +53,16 @@ jobs:
             llvm_version: 22.1.8
             use_arm64ec: true
             url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-aarch64.zip'
-          - name: llvm-mingw-20260826-ucrt
-            llvm_version: 23.1.0
+          - name: llvm-mingw-20261117-ucrt
+            llvm_version: 23.1.6
             use_arm64ec: true
             use_arm64x: true
-            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260826/llvm-mingw-20260826-ucrt-aarch64.zip'
+            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-aarch64.zip'
+          - name: llvm-mingw-nightly-ucrt
+            llvm_version: 24.0.0
+            use_arm64ec: true
+            use_arm64x: true
+            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/nightly/llvm-mingw-nightly-ucrt-aarch64.zip'
 
     env:
       CMAKE_SYSTEM_NAME: Windows
@@ -92,32 +97,33 @@ jobs:
           rm ./llvm-mingw*.zip
           # update PATH
           cd ./llvm-mingw*/bin
-          #echo "PATH=$PWD:$PATH" >> $GITHUB_ENV
           echo "$PWD"; ls -laF
-          x="${PWD/#\/c\//C:\/}"
-          #x="${PWD/#\/c\//\/}"
+          x="$PWD"
+          x="${x/#\/c\//C:\/}"
+          x="${x/#\/d\//D:\/}"
+          #echo "PATH=$PWD:$PATH" >> $GITHUB_ENV
           #echo "PATH=$x:$PATH" >> $GITHUB_ENV
           echo "PATH=$x:$PWD:$PATH" >> $GITHUB_ENV
           # set CMAKE_MAKE_PROGRAM
           m="$(command -v make)"
           m="${m/#\/c\//C:\/}"
+          m="${m/#\/d\//D:\/}"
           echo "CMAKE_MAKE_PROGRAM=$m" >> $GITHUB_ENV
 
       - run: ls -laF "$HOME" "$GITHUB_WORKSPACE" || true
       - run: set -x; cat "$HOME/.gitconfig" || true
       - run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && ls -laF
+      - run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD"; set -x; cat versions.txt || true
       # run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && tree -sF -d --du
       # run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && tree -sF    --du
 
       - name: 'Build clang aarch64'
         run: |
           export CC="aarch64-w64-mingw32-clang $xflags" CXX="aarch64-w64-mingw32-clang++ $xflags $my_cxxflags"
-          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           make UPX_XTARGET=llvm-mingw/aarch64-w64-mingw32-clang xtarget/all
       - name: 'Build clang aarch64 static'
         run: |
           export CC="aarch64-w64-mingw32-clang -static $xflags" CXX="aarch64-w64-mingw32-clang++ -static $xflags $my_cxxflags"
-          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           make UPX_XTARGET=llvm-mingw/aarch64-w64-mingw32-clang-static xtarget/all
 
       - name: 'Build clang arm64ec'
@@ -159,6 +165,7 @@ jobs:
           N=$(echo "upx-${GITHUB_REF_NAME}-${GITHUB_SHA:0:7}-weekly-ci-${{ matrix.name }}-${{ matrix.llvm_version }}" | sed 's/[^0-9a-zA-Z_.+-]/-/g')
           mkdir -p "tmp/artifact/$N"
           for f in build/*/*/*/upx.exe; do
+            break
             d="${f%/*}" # dirname
             DESTDIR="$PWD/tmp/artifact/$N/InstallWithCMake/InstallWithDestdir/$d"         cmake --install $d
             DESTDIR="$PWD/tmp/artifact/$N/InstallWithCMake/InstallWithDestdir/$d"         cmake --install $d --prefix /temp/local/upx
@@ -171,11 +178,12 @@ jobs:
           (cd build && cp -v -ai --parents */*/*/upx.exe "../tmp/artifact/$N")
           (cd build && shopt -s globstar && cp -v -ai --parents **/dt_cxxlib.* "../tmp/artifact/$N")
           #if command -v hardlink >/dev/null; then (cd "tmp/artifact/$N" && hardlink .) fi
-          #(cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
-          (cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
+          (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
+          #(cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
-        uses: actions/upload-artifact@v6
+        if: ${{ env.artifact_name }}
+        uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
 
       - name: 'Run ctest tests aarch64'
@@ -223,6 +231,21 @@ jobs:
           ls -ld ./build/*/*/*/XTesting/*/* || true
           rm -rf ./build/*/*/*/XTesting/*/*
 
+      - name: 'Mimic ctest tests aarch64'
+        run: |
+          export upx_exe=./upx.exe
+          (cd build/llvm-mingw/aarch64-w64-mingw32-clang/debug          && bash ../../../../misc/testsuite/mimic_ctest.sh)
+          (cd build/llvm-mingw/aarch64-w64-mingw32-clang/release        && bash ../../../../misc/testsuite/mimic_ctest.sh)
+          ls -ld ./build/*/*/*/upx-* || true
+          rm -rf ./build/*/*/*/upx-*
+      - name: 'Mimic ctest tests aarch64 static'
+        run: |
+          export upx_exe=./upx.exe
+          (cd build/llvm-mingw/aarch64-w64-mingw32-clang-static/debug   && bash ../../../../misc/testsuite/mimic_ctest.sh)
+          (cd build/llvm-mingw/aarch64-w64-mingw32-clang-static/release && bash ../../../../misc/testsuite/mimic_ctest.sh)
+          ls -ld ./build/*/*/*/upx-* || true
+          rm -rf ./build/*/*/*/upx-*
+
       - name: 'Run test suite arm64'
         if: false
         run: |
@@ -251,6 +274,8 @@ jobs:
         run: |
           export upx_exe=./upx.exe
           export upx_testsuite_SRCDIR="$(readlink -en ../deps/upx-testsuite)"
+          #(cd build/llvm-mingw/arm64ec-w64-mingw32-clang/debug          && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
+          #(cd build/llvm-mingw/arm64ec-w64-mingw32-clang/release        && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           (cd build/llvm-mingw/arm64ec-w64-mingw32-clang-static/debug   && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           (cd build/llvm-mingw/arm64ec-w64-mingw32-clang-static/release && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           ls -ld ./build/*/*/*/tmp-upx-testsuite* || true
@@ -260,6 +285,8 @@ jobs:
         run: |
           export upx_exe=./upx.exe
           export upx_testsuite_SRCDIR="$(readlink -en ../deps/upx-testsuite)"
+          (cd build/llvm-mingw/arm64x-w64-mingw32-clang/debug           && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
+          (cd build/llvm-mingw/arm64x-w64-mingw32-clang/release         && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           (cd build/llvm-mingw/arm64x-w64-mingw32-clang-static/debug    && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           (cd build/llvm-mingw/arm64x-w64-mingw32-clang-static/release  && bash ../../../../misc/testsuite/upx_testsuite_1.sh)
           ls -ld ./build/*/*/*/tmp-upx-testsuite* || true

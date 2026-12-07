@@ -337,9 +337,13 @@ void PackWcle::preprocessFixups() {
                     fix += (fix[1] & 0x10) ? 9 : 7;
                     break;
                 }
-                value = get_le32(fix + 5);
-                if (fix[1] == 0)
-                    value &= 0xffff;
+                // A 16-bit record (bit 0x10 clear) is only 7 bytes, so its
+                // target value is 2 bytes at fix+5; reading 4 would run past
+                // the record (and past ifixups for the last record).
+                if (fix[1] & 0x10)
+                    value = get_le32(fix + 5);
+                else
+                    value = get_le16(fix + 5);
                 set_le32(iimage + jc + fixp2,
                          (value + IOT(fix[4] - 1, my_base_address)) - jc - fixp2 - 4);
                 set_le32(selfrel_fixups, jc + fixp2);
@@ -354,10 +358,15 @@ void PackWcle::preprocessFixups() {
         jc += mps;
     }
 
-    // resize ifixups if it's too small
-    if (sofixups < 4 * relocnum + 8192) {
+    // resize ifixups if it's too small; besides the optimized relocations it
+    // receives the selector fixup code (9 bytes per 5-byte selector record,
+    // plus the 'ret') and the self-relative fixup positions (plus 0xFFFFFFFF)
+    const unsigned sosrf = ptr_udiff_bytes(selector_fixups, srf) + 1;
+    const unsigned soslf = ptr_udiff_bytes(selfrel_fixups, slf) + 4;
+    const unsigned need = mem_size(4, relocnum, 8192 + sosrf, soslf);
+    if (sofixups < need) {
         delete[] ifixups;
-        sofixups = 4 * relocnum + 8192;
+        sofixups = need;
         ifixups = New(byte, sofixups);
     }
     SPAN_S_VAR(byte, orelocs, ifixups, sofixups);
@@ -381,7 +390,11 @@ void PackWcle::preprocessFixups() {
 #define RESERVED 0x1000
 void PackWcle::encodeImage(Filter *ft) {
     // concatenate image & preprocessed fixups
-    unsigned isize = soimage + sofixups;
+    const unsigned isize = mem_size(1, soimage, sofixups);
+    // The filter range is the init_cs_object's my_base_address and npages from
+    // the object table, and compressWithFilters() below takes it as a raw pointer.
+    if (ft->addvalue > isize || ft->buf_len > isize - ft->addvalue)
+        throwCantPack("bad text object");
     ibuf.alloc(isize);
     memcpy(ibuf, iimage, soimage);
     memcpy(ibuf + soimage, ifixups, sofixups);
@@ -664,10 +677,21 @@ void PackWcle::decodeFixupPageTable() {
 
 void PackWcle::decodeObjectTable() {
     soobject_table = oimage[ph.u_len - 1];
-    oobject_table = New(le_object_table_entry_t, soobject_table);
-    unsigned jc, ic = soobject_table * sizeof(*oobject_table);
-
+    // The object count comes from the decompressed image trailer. The packer
+    // always stores a nonzero count (LeFile::readObjectTable and
+    // PackWcle::readObjectTable reject "no objects"); zero here makes virt2rela
+    // leave the object number at 0, so OOT(o - 1, ...) in decodeFixups and
+    // decodeEntryTable indexes oobject_table[-1].
+    if (soobject_table == 0)
+        throwCantUnpack("no objects");
     const unsigned extradata = ph.version == 10 ? 17 : 13;
+    unsigned jc, ic = soobject_table * sizeof(*oobject_table);
+    // The object descriptors and surrounding trailer are read from the end of
+    // the decompressed image; a large count on a short image underflows oimage.
+    if (ph.u_len < ic + extradata + 1)
+        throwCantUnpack("bad object table");
+    oobject_table = New(le_object_table_entry_t, soobject_table);
+
     memcpy(oobject_table, oimage + ph.u_len - extradata - ic, ic);
     if (ph.version >= 12)
         oh.automatic_data_object = oimage[ph.u_len - ic - 14];

@@ -324,7 +324,11 @@ static unsigned optimize_relocs(SPAN_S(byte) image, const unsigned image_size,
             if ((addr - es * 16 > 0xfffe) || (i == relocnum - 1 && addr - es * 16 > 0xff00)) {
                 // segment change
                 t = 1 + (0xffff - di) / 254;
-                memset(crel, 1, t);
+                // bound the write: crel is a SPAN, but memset() takes a raw
+                // pointer and would otherwise skip the range check that the
+                // *crel++ and set_le*() writes get, overrunning crel for a
+                // crafted reloc table with far-apart segments
+                memset(raw_bytes(crel, t), 1, t);
                 crel += t;
                 ones += t - 1; // -1 is used to help the assembly stuff
                 break;
@@ -667,7 +671,7 @@ void PackExe::unpack(OutputFile *fo) {
             set_le32(relocs + (4 * relocnum++), 0);
     }
 
-    unsigned outputlen = sizeof(oh) + 4 * relocnum + ptr_udiff_bytes(relocstart, obuf);
+    const unsigned outputlen = sizeof(oh) + 4 * relocnum + ptr_udiff_bytes(relocstart, obuf);
     oh.m512 = outputlen & 511;
     oh.p512 = (outputlen + 511) >> 9;
     oh.headsize16 = 2 + relocnum / 4;
@@ -694,7 +698,8 @@ void PackExe::unpack(OutputFile *fo) {
         oh.ss = get_le16(ibuf + imagesize);
     }
 
-    unsigned ip = (flag & USEJUMP) ? get_le32(ibuf + imagesize - 4) : (unsigned) ih.firstreloc;
+    const unsigned ip =
+        (flag & USEJUMP) ? get_le32(ibuf + (imagesize - 4)) : (unsigned) ih.firstreloc;
     oh.ip = ip & 0xffff;
     oh.cs = ip >> 16;
 

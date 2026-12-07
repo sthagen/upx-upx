@@ -31,11 +31,12 @@
 // general/pe handling
 **************************************************************************/
 
-class PeFile : public Packer {
+class PeFile /*not_final*/ : public Packer {
     typedef Packer super;
-public:
-    virtual int getVersion() const override { return 13; }
 protected:
+    explicit PeFile(InputFile *f);
+    virtual ~PeFile() noexcept;
+
     class Interval;
     class Reloc;
     class Resource;
@@ -43,12 +44,18 @@ protected:
     class ImportLinker;
     struct pe_section_t;
 
-    explicit PeFile(InputFile *f);
-    virtual ~PeFile() noexcept;
+    static constexpr int pe_version = 13;
+    static constexpr int pe_exact_version = 14;
+public:
+    virtual int getVersion() const override { return pe_exact_version; }
 
+protected:
     void readSectionHeaders(unsigned objs);
+    static unsigned getRawSectionOrder(SPAN_0(const pe_section_t) sections, unsigned objs,
+                                       SPAN_0(unsigned) order);
     unsigned readSections(unsigned objs, unsigned usize, unsigned ih_filealign,
                           unsigned ih_datasize);
+    unsigned exact_gap_size = 0;
     void checkHeaderValues(unsigned subsystem, unsigned mask, unsigned ih_entry,
                            unsigned ih_filealign);
     unsigned handleStripRelocs(upx_uint64_t ih_imagebase, upx_uint64_t default_imagebase,
@@ -74,7 +81,7 @@ protected:
 
     // unpacker capabilities
     virtual bool canUnpackVersion(int version) const override {
-        return (version >= 12 && version <= 13);
+        return (version >= 12 && version <= pe_exact_version);
     }
 
     int canUnpack0(unsigned max_sections, unsigned objs, unsigned ih_entry, unsigned ih_size);
@@ -107,7 +114,8 @@ protected:
     upx_uint64_t ilinkerGetAddress(const char *, const char *) const;
 
     virtual void processRelocs() = 0;
-    void rebuildRelocs(SPAN_S(byte) &, unsigned bits, unsigned flags, upx_uint64_t imagebase);
+    void rebuildRelocs(SPAN_S(byte) &, unsigned bits, unsigned flags, upx_uint64_t imagebase,
+                       bool exact);
     MemBuffer mb_orelocs;
     SPAN_0(byte) orelocs = nullptr;
     unsigned sorelocs;
@@ -392,9 +400,11 @@ protected:
         void flatten();
 
         void clear();
+        void clear(const Interval &keep); // both interval lists must be flattened
         void dump() const;
 
     private:
+        void check_flat() const;
         static int __acc_cdecl_qsort compare(const void *p1, const void *p2);
     };
 
@@ -475,6 +485,7 @@ protected:
         unsigned itype() const;
         const byte *ntype() const;
         unsigned size() const;
+        unsigned rawsize() const;
         unsigned offs() const;
         unsigned &newoffs();
 
@@ -530,10 +541,11 @@ protected:
     };
     enum { IMAGE_DEBUG_TYPE_EX_DLLCHARACTERISTICS = 20 };
     enum { IMAGE_DLLCHARACTERISTICS_EX_CET_COMPAT = 0x0001 };
-    struct DebugDir *dbgCET = nullptr;
+    DebugDir dbgCET_storage = {};
+    DebugDir *dbgCET = nullptr;
 };
 
-class PeFile32 : public PeFile {
+class PeFile32 /*not_final*/ : public PeFile {
     typedef PeFile super;
 protected:
     explicit PeFile32(InputFile *f);
@@ -594,7 +606,7 @@ protected:
     pe_header_t ih = {}, oh = {};
 };
 
-class PeFile64 : public PeFile {
+class PeFile64 /*not_final*/ : public PeFile {
     typedef PeFile super;
 protected:
     explicit PeFile64(InputFile *f);

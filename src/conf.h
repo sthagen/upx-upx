@@ -76,6 +76,9 @@ static_assert(CHAR_MAX == 255);                // -funsigned-char
 static_assert((char) (-1) == 255);             // -funsigned-char
 
 // disable some more strict warnings
+#if defined(__clang__) && __has_warning("-Wshorten-64-to-32")
+#pragma clang diagnostic ignored "-Wshorten-64-to-32"
+#endif
 #if defined(__clang__) && __has_warning("-Wunnecessary-virtual-specifier")
 #pragma clang diagnostic ignored "-Wunnecessary-virtual-specifier"
 #endif
@@ -172,9 +175,14 @@ inline constexpr bool upx_is_integral_v = upx_is_integral<T>::value;
 //
 // this limits uncompressed_size to about 682 MiB (715_128_832 bytes)
 typedef size_t upx_rsize_t;
-#define UPX_RSIZE_MAX     UPX_RSIZE_MAX_MEM
-#define UPX_RSIZE_MAX_MEM (768 * 1024 * 1024) // DO NOT CHANGE !!!
-#define UPX_RSIZE_MAX_STR (256 * 1024)
+#define UPX_RSIZE_MAX        UPX_RSIZE_MAX_MEM
+#define UPX_RSIZE_MAX_MEM    (768 * 1024 * 1024) // DO NOT CHANGE !!!
+// larger input size limit for the non-compressing commands -l (list),
+// -t (test) and -d (de-compress): these commands need much less memory than
+// compression (roughly 9/8 of the input size), so input files up to 1.5 GiB
+// can be handled even within the 2 GiB user-mode address space of 32-bit Windows
+#define UPX_RSIZE_MAX_NOCOMP (1536 * 1024 * 1024)
+#define UPX_RSIZE_MAX_STR    (256 * 1024)
 
 // integral types
 typedef acc_int8_t upx_int8_t;
@@ -188,6 +196,11 @@ typedef acc_uint64_t upx_uint64_t;
 #if (__SIZEOF_INT128__ == 16)
 typedef __int128 upx_int128_t;
 typedef unsigned __int128 upx_uint128_t;
+typedef upx_int128_t upx_intmax_t;
+typedef upx_uint128_t upx_uintmax_t;
+#else
+typedef upx_int64_t upx_intmax_t;
+typedef upx_uint64_t upx_uintmax_t;
 #endif
 typedef acc_uintptr_t upx_uintptr_t;
 #if defined(__PTRADDR_TYPE__) // CHERI
@@ -896,8 +909,8 @@ int upx_test_overlap       ( const upx_bytep buf,
 // clang-format on
 
 #include "util/snprintf.h" // must get included first!
-#include "util/util.h"
 #include "options.h"
+#include "util/util.h"
 #include "except.h"
 #include "bele.h"
 #include "console/console.h"

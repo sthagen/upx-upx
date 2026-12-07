@@ -364,6 +364,13 @@ void show_help(int verbose) {
                     "  --8086              make compressed sys work on any 8086\n"
                     "\n");
         fg = con_fg(f, FG_YELLOW);
+        con_fprintf(f, "Options for linux/elf:\n");
+        fg = con_fg(f, fg);
+        con_fprintf(f,
+                    "  --preserve-build-id     copy .gnu.note.build-id to compressed output\n"
+                    "  --catch-sigsegv         debug errors in hardware or de-compressor\n"
+                    "\n");
+        fg = con_fg(f, FG_YELLOW);
         con_fprintf(f, "Options for ps1/exe:\n");
         fg = con_fg(f, fg);
         con_fprintf(f,
@@ -392,13 +399,6 @@ void show_help(int verbose) {
                     "  --keep-resource=list    do not compress resources specified by list\n"
                     "  --strip-relocs=0        do not strip relocations\n"
                     "  --strip-relocs=1        strip relocations [default]\n"
-                    "\n");
-        fg = con_fg(f, FG_YELLOW);
-        con_fprintf(f, "Options for linux/elf:\n");
-        fg = con_fg(f, fg);
-        con_fprintf(f,
-                    "  --preserve-build-id     copy .gnu.note.build-id to compressed output\n"
-                    "  --catch-sigsegv         debug errors in hardware or de-compressor\n"
                     "\n");
     }
     // clang-format on
@@ -639,6 +639,9 @@ void show_sysinfo(const char *options_var) {
         cf_print("__has_warning", "%lld", has_warning, 4);
 
         // architecture
+#if defined(__ARM_FEATURE_UNALIGNED)
+        cf_print("__ARM_FEATURE_UNALIGNED", "%lld", __ARM_FEATURE_UNALIGNED + 0, 4);
+#endif
 #if defined(__CHERI__)
         cf_print("__CHERI__", "%lld", __CHERI__ + 0, 3);
 #endif
@@ -650,6 +653,15 @@ void show_sysinfo(const char *options_var) {
 #endif
 #if defined(__mips_soft_float)
         cf_print("__mips_soft_float", "%lld", __mips_soft_float + 0);
+#endif
+#if defined(__riscv_misaligned_avoid)
+        cf_print("__riscv_misaligned_avoid", "%lld", __riscv_misaligned_avoid + 0, 4);
+#endif
+#if defined(__riscv_misaligned_fast)
+        cf_print("__riscv_misaligned_fast", "%lld", __riscv_misaligned_fast + 0, 4);
+#endif
+#if defined(__riscv_misaligned_slow)
+        cf_print("__riscv_misaligned_slow", "%lld", __riscv_misaligned_slow + 0, 4);
 #endif
 #if defined(__wasm__)
         cf_print("__wasm__", "%lld", __wasm__ + 0);
@@ -693,6 +705,9 @@ void show_sysinfo(const char *options_var) {
 #endif
 
         // misc compilation options
+#if defined(__FAST_MATH__)
+        cf_print("__FAST_MATH__", "%lld", __FAST_MATH__ + 0, 3);
+#endif
 #if defined(__PIC__)
         cf_print("__PIC__", "%lld", __PIC__ + 0, 3);
 #elif defined(__pic__)
@@ -703,17 +718,40 @@ void show_sysinfo(const char *options_var) {
 #elif defined(__pie__)
         cf_print("__pie__", "%lld", __pie__ + 0, 3);
 #endif
+#if defined(__CHAR_UNSIGNED__)
+        cf_print("__CHAR_UNSIGNED__", "%lld", __CHAR_UNSIGNED__ + 0, 4);
+#endif
+        cf_print("upx_alignas_max", "%lld", alignof(std::max_align_t), 3);
+        cf_print("alignof(char)", "%lld", alignof(char), 4);
+        cf_print("alignof(short)", "%lld", alignof(short), 4);
+        cf_print("alignof(int)", "%lld", alignof(int), 4);
+        cf_print("alignof(long)", "%lld", alignof(long), 4);
+        cf_print("alignof(long long)", "%lld", alignof(long long), 4);
+#if (__SIZEOF_INT128__ == 16)
+        cf_print("alignof(__int128)", "%lld", alignof(upx_int128_t), 4);
+#endif
+        cf_print("alignof(ptrdiff_t)", "%lld", alignof(ptrdiff_t), 4);
+        cf_print("alignof(size_t)", "%lld", alignof(size_t), 4);
+        cf_print("alignof(intptr_t)", "%lld", alignof(intptr_t), 4);
+        cf_print("alignof(uintptr_t)", "%lld", alignof(uintptr_t), 4);
+        cf_print("alignof(void *)", "%lld", alignof(void *), 4);
+        cf_print("alignof(float)", "%lld", alignof(float), 4);
+        cf_print("alignof(double)", "%lld", alignof(double), 4);
+        cf_print("alignof(long double)", "%lld", alignof(long double), 4);
 #if defined(__SIZEOF_INT128__)
         cf_print("__SIZEOF_INT128__", "%lld", __SIZEOF_INT128__ + 0, 3);
 #endif
 #if defined(__SIZEOF_LONG_LONG__) && (__SIZEOF_LONG_LONG__ + 0 > 8)
         cf_print("__SIZEOF_LONG_LONG__", "%lld", __SIZEOF_LONG_LONG__ + 0, 3);
 #endif
-        cf_print("__SIZEOF_POINTER__", "%lld", (long long) sizeof(void *), 3);
+        cf_print("__SIZEOF_POINTER__", "%lld", sizeof(void *), 3);
 #if defined(__SIZEOF_POINTER__) && (__SIZEOF_POINTER__ + 0 > 8)
         cf_print("__SIZEOF_POINTER__", "%lld", __SIZEOF_POINTER__ + 0, 3);
 #endif
-        cf_print("__SIZEOF_SIZE_T__", "%lld", (long long) sizeof(size_t), 3);
+        cf_print("__SIZEOF_SIZE_T__", "%lld", sizeof(size_t), 3);
+        cf_print("sizeof(float)", "%lld", sizeof(float), 4);
+        cf_print("sizeof(double)", "%lld", sizeof(double), 4);
+        cf_print("sizeof(long double)", "%lld", sizeof(long double), 4);
 #if (ACC_ABI_BIG_ENDIAN)
         cf_print("ACC_ABI_BIG_ENDIAN", "%lld", ACC_ABI_BIG_ENDIAN + 0, 4);
 #elif (ACC_ABI_LITTLE_ENDIAN)

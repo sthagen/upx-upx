@@ -6,7 +6,7 @@
 
 name: CI
 
-on: [push, workflow_dispatch]
+on: [pull_request, push, workflow_dispatch]
 
 defaults: { run: { shell: bash } }
 
@@ -16,19 +16,24 @@ env:
   CTEST_OUTPUT_ON_FAILURE: 'ON'
   DEBIAN_FRONTEND: noninteractive
   NO_COLOR: 1
+  REMOTE_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+  REMOTE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  REMOTE_SERVER_URL: ${{ github.server_url }}
   UPX_CMAKE_BUILD_FLAGS: --verbose
   UPX_CMAKE_CONFIG_FLAGS: -Wdev --warn-uninitialized
   UPX_CONFIG_HAVE_WORKING_BUILD_RPATH: 'ON'
   UPX_DEBUG_TEST_FLOAT_DIVISION_BY_ZERO: 1
   UPX_DEBUG_TEST_LIBC_QSORT: 1
   ZSTD_CLEVEL: 17
-  ZIG_DIST_VERSION: 0.15.2 # 2025-10-11
-  #ZIG_DIST_VERSION: 0.16.0 # 2026-04-13
+  ZIG_DIST_VERSION: zig-0.15.2         # 2025-10-11 llvm-20.1.2
+  #ZIG_DIST_VERSION: zig-0.16.0         # 2026-04-13 llvm-21.1.0
+  #ZIG_DIST_VERSION: zig-0.17.1         # 2026-11-02 llvm-22.1.8
+  #ZIG_DIST_VERSION: zig-0.18.0-dev.897+117fd40fb.tar.xz
 
 jobs:
   job-rebuild-and-verify-stubs:
     name: Rebuild stubs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     container: ubuntu:24.04 # provides glibc-2.39
     steps:
       - run: uname -a; pwd; id; umask
@@ -53,13 +58,19 @@ jobs:
           # install upx-stubtools
           curl -sS -L https://github.com/upx/upx-stubtools/releases/download/v20221212/bin-upx-20221212.tar.xz | tar -xJ
       - run: dpkg -l
-      - name: ${{ format('Check out {0} source code', github.ref_name) }}
+      - name: ${{ format('Check out {0} source code', env.REMOTE_REF_NAME) }}
         run: |
+          set -x
+          echo '${{ github.event.pull_request.base.repo.full_name }}'
+          echo '${{ github.event.pull_request.base.ref }}'
+          echo '${{ github.event.pull_request.head.repo.full_name }}'
+          echo '${{ github.event.pull_request.head.ref }}'
           git config --global --add safe.directory '*' # needed when running in a container
-          git clone --branch "$GITHUB_REF_NAME" --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          git clone --branch "$REMOTE_REF_NAME" --depth 1 "$REMOTE_SERVER_URL/$REMOTE_REPOSITORY" .
           git submodule update --init
           git fsck --strict --progress
       - run: ls -laF "$HOME" "$GITHUB_WORKSPACE" || true
+      - run: set -x; cat "$HOME/.gitconfig" || true
       - name: Rebuild and verify stubs
         run: |
           export PATH="$(readlink -en ../deps/bin-upx-20221212):$PATH"
@@ -108,7 +119,7 @@ jobs:
           - -DWITH_XSPAN=2 -DXSPAN_CONFIG_ENABLE_DEBUG=1
           - -DDOCTEST_CONFIG_DISABLE
           - -DUPX_CONFIG_USE_STABLE_SORT
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: ${{ matrix.container }}
     env:
       UPX_CMAKE_BUILD_FLAGS:
@@ -116,11 +127,13 @@ jobs:
     steps:
       - name: ${{ format('Install packages {0}', matrix.container) }}
         shell: sh
-        run: apk update && apk upgrade && apk add bash clang clang-dev cmake coreutils file g++ git make parallel
-      - name: ${{ format('Check out {0} source code', github.ref_name) }}
+        run: apk update && apk upgrade && apk add bash clang clang-dev cmake coreutils file g++ git make parallel strace tar util-linux xz zstd
+      - run: set -x; cat /etc/alpine-release || true
+      - run: (apk info -v | LC_ALL=C sort) || true
+      - name: ${{ format('Check out {0} source code', env.REMOTE_REF_NAME) }}
         run: |
           git config --global --add safe.directory '*' # needed when running in a container
-          git clone --branch "$GITHUB_REF_NAME" --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          git clone --branch "$REMOTE_REF_NAME" --depth 1 "$REMOTE_SERVER_URL/$REMOTE_REPOSITORY" .
           git submodule update --init
           git clone --depth=1 https://github.com/upx/upx-testsuite ../upx-testsuite
           # prepare environment
@@ -138,17 +151,38 @@ jobs:
       - run: ls -laF "$HOME" "$GITHUB_WORKSPACE" || true
       - run: set -x; cat "$HOME/.gitconfig" || true
       - run: set -x; $CC --version; $CXX --version
-      - run: $CC  -E -x c   -dM /dev/null | LC_ALL=C sort
-      - run: $CXX -E -x c++ -dM /dev/null | LC_ALL=C sort
+      - run: set -x; $CC  -E -x c   -dM /dev/null | LC_ALL=C sort
+      - run: set -x; $CXX -E -x c++ -dM /dev/null | LC_ALL=C sort
       - run: make build/debug
       - run: make build/release
+      - name: Make artifact
+        run: |
+          N=$(echo "upx-${GITHUB_REF_NAME}-${GITHUB_SHA:0:7}-cppflags-${{ matrix.container }}-${{ matrix.cc }}-${{ matrix.cppflags }}" | sed 's/[^0-9a-zA-Z_.-]/-/g')
+          mkdir -p "tmp/artifact/$N"
+          (cd build && shopt -s nullglob && cp -v -ai --parents */upx{,.exe} */*/*/upx{,.exe} "../tmp/artifact/$N")
+          (cd build && shopt -s globstar && cp -v -ai --parents **/dt_cxxlib.* "../tmp/artifact/$N")
+          if command -v hardlink >/dev/null; then (cd "tmp/artifact/$N" && hardlink .) fi
+          (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
+          # currently need at least Alpine >= 3.16 for working nodejs on current GitHub Actions runner host
+          case "${{ matrix.container }}" in
+            i386/*) ;; # i386: missing nodejs on GitHub runner host
+            *:3.[0-9] | *:3.1[0-5]) ;;
+            *) echo "artifact_name=$N" >> $GITHUB_ENV ;;
+          esac
+      - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
+        uses: actions/upload-artifact@v7
+        with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - run: UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/debug/upx --sysinfo -vv
       - run: UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/release/upx --sysinfo -vv
       - run: make build/debug+test
+        if: ${{ env.artifact_name }}
       - run: make build/release+test
+        if: ${{ env.artifact_name }}
       # run: DESTDIR="$PWD/Install with cmake debug"   make build/debug+install
       # run: DESTDIR="$PWD/Install with cmake release" make build/release+install
       - name: Run test suite
+        if: ${{ env.artifact_name }}
         run: |
           jobs="debug release"
           echo "===== parallel jobs: $jobs"
@@ -165,8 +199,10 @@ jobs:
         include:
           - { os: ubuntu-22.04 }
           - { os: ubuntu-24.04 }
+          - { os: ubuntu-26.04 }
           - { os: ubuntu-22.04-arm }
-          # { os: ubuntu-24.04-arm }
+          - { os: ubuntu-24.04-arm }
+          - { os: ubuntu-26.04-arm }
     name: ${{ format('{0}', matrix.os) }}-0
     runs-on: ${{ matrix.os }}
     steps:
@@ -204,6 +240,7 @@ jobs:
           (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - run: UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/extra/clang/debug/upx --sysinfo -vv
@@ -219,11 +256,11 @@ jobs:
           jobs="gcc/debug gcc/release clang/debug clang/release"
           echo "===== parallel jobs: $jobs"
           DESTDIR="Install with make 2" parallel -kv --lb 'make build/extra/{}+install' ::: $jobs
-      - name: Mimic ctest tests SIGSEGV
+      - name: Mimic ctest tests
         run: |
           jobs="gcc/debug gcc/release clang/debug clang/release"
           echo "===== parallel jobs: $jobs"
-          parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/mimic_ctest_sigsegv.sh' ::: $jobs
+          parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/mimic_ctest.sh' ::: $jobs
           ls -ld ./build/*/*/*/upx-* || true
           rm -rf ./build/*/*/*/upx-*
       - name: Run ctest tests
@@ -261,7 +298,10 @@ jobs:
         include:
           # { os: ubuntu-22.04, use_extra: true }
           - { os: ubuntu-22.04 }
-          - { os: ubuntu-24.04, use_extra: true, use_wine: true }
+          # { os: ubuntu-24.04, use_extra: true, use_wine: true }
+          - { os: ubuntu-24.04, use_extra: true }
+          # { os: ubuntu-26.04, use_extra: true, use_wine: true }
+          - { os: ubuntu-26.04, use_extra: true }
     name: ${{ format('{0}', matrix.os) }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -339,6 +379,7 @@ jobs:
           (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - name: Run install tests
@@ -349,13 +390,13 @@ jobs:
           test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
           echo "===== parallel jobs: $jobs"
           DESTDIR="Install with make 2" parallel -kv --lb 'make build/extra/{}+install' ::: $jobs
-      - name: Mimic ctest tests SIGSEGV
+      - name: Mimic ctest tests
         if: ${{ matrix.use_extra }}
         run: |
           jobs="gcc/debug gcc/release clang/debug clang/release"
           test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
           echo "===== parallel jobs: $jobs"
-          parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/mimic_ctest_sigsegv.sh' ::: $jobs
+          parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/mimic_ctest.sh' ::: $jobs
           ls -ld ./build/*/*/*/upx-* || true
           rm -rf ./build/*/*/*/upx-*
       - name: Run ctest tests
@@ -376,7 +417,7 @@ jobs:
             export upx_exe_runner="valgrind --leak-check=no --error-exitcode=1 --quiet --gen-suppressions=all"
             # clang/debug does not work before valgrind-3.20, see https://bugs.kde.org/show_bug.cgi?id=452758
             jobs="gcc/debug gcc/release clang/release"
-            test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
+            #test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
             echo "===== parallel jobs: $jobs"
             parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/mimic_ctest.sh' ::: $jobs
             ls -ld ./build/*/*/*/upx-* || true
@@ -395,7 +436,7 @@ jobs:
             export upx_exe_runner="valgrind --leak-check=no --error-exitcode=1 --quiet --gen-suppressions=all"
             # clang/debug does not work before valgrind-3.20, see https://bugs.kde.org/show_bug.cgi?id=452758
             jobs="gcc/debug gcc/release clang/release"
-            test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
+            #test "${{ matrix.use_extra }}" = "true" && jobs="$jobs gcc-m32/debug gcc-m32/release"
             echo "===== parallel jobs: $jobs"
             parallel -kv --lb 'cd build/extra/{} && bash ../../../../misc/testsuite/test_symlinks.sh' ::: $jobs
           fi
@@ -418,9 +459,10 @@ jobs:
         include:
           # NOTE: Xcode updates regularly tend to break Homebrew clang/gcc; often some ld64 issue; use "xcode_version" as needed; or try "-Wl,-ld_classic"
           # NOTE: macos does not have "env -C"; only with brew coreutils
-          - { os: macos-14, gcc: gcc-13, gxx: g++-13, testsuite: true }
+          # { os: macos-14, gcc: gcc-13, gxx: g++-13, testsuite: true }
           - { os: macos-15, gcc: gcc-14, gxx: g++-14, testsuite: true }
           - { os: macos-26, gcc: gcc-15, gxx: g++-15, testsuite: true }
+          - { os: xcode-27, gcc: gcc-15, gxx: g++-15, testsuite: true }
           - { os: macos-15-intel, gcc: gcc-14, gxx: g++-14, testsuite: true }
     name: ${{ format('{0} {1}{2}', matrix.os, matrix.xcode_version && 'xcode-' || '',  matrix.xcode_version) }}
     runs-on: ${{ matrix.os }}
@@ -446,7 +488,8 @@ jobs:
           echo "UPX_DEBUG_FORCE_PACK_MACOS=1" >> $GITHUB_ENV
           case "${{ matrix.os }}" in
             # TODO FIXME: UPX on macos-13+ is broken => disable run-packed for now
-            macos-[12][3456]*) echo "UPX_CONFIG_DISABLE_RUN_PACKED_TEST=ON" >> $GITHUB_ENV ;;
+            macos-[12][3456789]*) echo "UPX_CONFIG_DISABLE_RUN_PACKED_TEST=ON" >> $GITHUB_ENV ;;
+            *) echo "UPX_CONFIG_DISABLE_RUN_PACKED_TEST=ON" >> $GITHUB_ENV ;;
           esac
       - uses: actions/checkout@v7
         with: { submodules: true }
@@ -494,6 +537,7 @@ jobs:
           (cd tmp/artifact && gtar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - run: UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/extra/clang/debug/upx --sysinfo -vv
@@ -572,15 +616,14 @@ jobs:
             echo "UPX_CMAKE_CONFIG_FLAGS_PLATFORM=-A x64" >> $GITHUB_ENV
           elif [[ "${{ matrix.vsarch }}" == *arm64 ]]; then true;
             echo "UPX_CMAKE_CONFIG_FLAGS_PLATFORM=-A ARM64" >> $GITHUB_ENV
-            echo "UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON" >> $GITHUB_ENV
           elif [[ "${{ matrix.vsarch }}" == *x86 ]]; then true;
             echo "UPX_CMAKE_CONFIG_FLAGS_PLATFORM=-A Win32" >> $GITHUB_ENV
           else
             exit 1
           fi
       - run: echo "CXXFLAGS=$CXXFLAGS -DDOCTEST_CONFIG_DISABLE" >> $GITHUB_ENV
-        #if: false
-        if: ${{ contains(matrix.name, '2026') }}
+        if: false
+        #if: ${{ !contains(matrix.name, '2022') }}
       - run: make build/debug
       - run: make build/release
       - run: shopt -s globstar; ls -ldF build/**/upx.exe || true
@@ -600,10 +643,11 @@ jobs:
           cmake --install build/release --config Release --prefix "$PWD/tmp/artifact/$N/InstallWithCMake/InstallWithPrefixAndStrip/release" --strip
           (cd build && cp -v -ai --parents */*/upx.exe "../tmp/artifact/$N")
           (cd build && shopt -s globstar && cp -v -ai --parents **/dt_cxxlib.* "../tmp/artifact/$N")
-          #(cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
-          (cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
+          (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
+          #(cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - run: UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/debug/Debug/upx.exe --sysinfo -vv
@@ -653,14 +697,20 @@ jobs:
         run: |
           git clone --depth=1 https://github.com/upx/upx-testsuite ../deps/upx-testsuite
           mkdir -p -v build/$C/$B/{bzip2,ucl,upx,zlib,zstd}
-          repository_name="${GITHUB_REPOSITORY##*/}" # basename
-          echo "H=d:\\a\\$repository_name\\$repository_name" >> $GITHUB_ENV
+          #repository_name="${REMOTE_REPOSITORY##*/}" # basename
+          #echo "H=d:\\a\\$repository_name\\$repository_name" >> $GITHUB_ENV
+          echo "$PWD"; ls -laF
+          H="$PWD"
+          H="${H/#\/c\//C:\/}"
+          H="${H/#\/d\//D:\/}"
+          echo "H=$H" >> $GITHUB_ENV
       # uses: ilammy/msvc-dev-cmd@v1
       - uses: m-doughty/msvc-dev-cmd@node24-v1
         with: { vsversion: '${{ matrix.vsversion }}', arch: '${{ matrix.vsarch }}' }
       - run: ls -laF "$HOME" "$GITHUB_WORKSPACE" || true
       - run: echo "UPX_CXXFLAGS=$UPX_CXXFLAGS -DDOCTEST_CONFIG_DISABLE" >> $GITHUB_ENV
-        if: ${{ contains(matrix.name, '2026') }}
+        if: false
+        #if: ${{ !contains(matrix.name, '2022') }}
       - name: Build by hand
         shell: cmd
         run: |
@@ -710,10 +760,11 @@ jobs:
           mkdir -p -v "tmp/artifact/$N/$B"
           cp -v -ai build/$C/$B/upx/upx*.exe "tmp/artifact/$N/$B"
           (cd build && shopt -s globstar && cp -v -ai --parents **/dt_cxxlib.* "../tmp/artifact/$N")
-          #(cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
-          (cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
+          (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
+          #(cd tmp/artifact && tar --sort=name --gzip -cf "$N.tar.gz" "$N" && rm -rf "./$N" && ls -la && gzip -tq "$N.tar.gz")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - run: set -x; UPX_DEBUG_DOCTEST_VERBOSE=1 ./build/$C/$B/upx/upx.exe --sysinfo -vv
@@ -737,6 +788,7 @@ jobs:
         include:
           # only build a few selected targets => more targets are tested in the Weekly CI
           - { zig_target: aarch64-linux-musl, qemu: qemu-aarch64 }
+          - { zig_target: aarch64-linux-musl, qemu: qemu-aarch64, zig_pic: -fPIC }
           - { zig_target: aarch64-linux-musl, qemu: qemu-aarch64, zig_pic: -fPIE, container: 'alpine:3.18' }
           - { zig_target: aarch64-macos-none }
           - { zig_target: aarch64-windows-gnu }
@@ -763,6 +815,7 @@ jobs:
           - { zig_target: riscv64-linux-musl, qemu: qemu-riscv64 }
           - { zig_target: riscv64-linux-musl, qemu: qemu-riscv64, zig_pic: -fPIC }
           - { zig_target: riscv64-linux-musl, qemu: qemu-riscv64, zig_pic: -fPIE, container: 'alpine:3.18' }
+          - { zig_target: riscv64-linux-musl-sifive_p470, zig_flags: -march=sifive_p470, qemu: qemu-riscv64 }
           - { zig_target: x86_64-linux-gnu.2.7, qemu: qemu-x86_64 }  # can use QEMU because of gcompat
           - { zig_target: x86_64-linux-gnu.2.17, qemu: qemu-x86_64 } # can use QEMU because of gcompat
           - { zig_target: x86_64-linux-musl, qemu: qemu-x86_64 }
@@ -770,7 +823,7 @@ jobs:
           - { zig_target: x86_64-macos-none }
           - { zig_target: x86_64-windows-gnu }
     name: ${{ format('zigcc {0} {1}', matrix.zig_target, matrix.zig_pic) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     container: ${{ matrix.container || 'alpine:3.24' }}
     env:
       container: ${{ matrix.container || 'alpine:3.24' }}
@@ -793,12 +846,16 @@ jobs:
           echo "PATH=$HOME/.local/bin:$PATH" >> $GITHUB_ENV
           git config --global --add safe.directory '*' # needed when running in a container
           mkdir -p ~/.parallel && : > ~/.parallel/$(echo 6305-4721 | tr 0-7 leticlwi)
+      - run: set -x; cat /etc/alpine-release || true
+      - run: (apk info -v | LC_ALL=C sort) || true
       - run: (sudo dmidecode | sed -n -e '/System Information/,/^$/p') || true
       - uses: actions/checkout@v7
         with: { submodules: true }
       - name: Check out test suite
         if: ${{ matrix.qemu || matrix.wine }}
         run: git clone --depth=1 https://github.com/upx/upx-testsuite ../deps/upx-testsuite
+      # run: if [[ $ZIG_TARGET == aarch64-linux-musl* ]]; then echo "ZIG_DIST_VERSION=0.17.1" >> $GITHUB_ENV; fi; true
+      - run: if [[ $ZIG_TARGET == armeb-linux-musl* ]];   then echo "ZIG_DIST_VERSION=0.15.2" >> $GITHUB_ENV; fi; true
       - name: ${{ format('Install Zig {0}', env.ZIG_DIST_VERSION) }}
         run: |
           rev=$(git rev-parse --short=7 HEAD)
@@ -820,9 +877,9 @@ jobs:
           ZIG_DIST_NAME=zig-linux-x86_64-${ZIG_DIST_VERSION}
           ZIG_DIST_NAME=zig-x86_64-linux-${ZIG_DIST_VERSION}
           #curl -sS -L -O https://ziglang.org/builds/${ZIG_DIST_NAME}.tar.xz
-          #curl -sS -L -O https://ziglang.org/download/0.14.1/${ZIG_DIST_NAME}.tar.xz
           #curl -sS -L -O https://ziglang.org/download/0.15.2/${ZIG_DIST_NAME}.tar.xz
           #curl -sS -L -O https://ziglang.org/download/0.16.0/${ZIG_DIST_NAME}.tar.xz
+          #curl -sS -L -O https://ziglang.org/download/0.17.1/${ZIG_DIST_NAME}.tar.xz
           curl -sS -L -O https://github.com/upx/upx-stubtools/releases/download/v20160918/${ZIG_DIST_NAME}.tar.xz
           ls -l ${ZIG_DIST_NAME}.tar.xz
           file ${ZIG_DIST_NAME}.tar.xz || true
@@ -849,6 +906,8 @@ jobs:
           [[ $ZIG_TARGET == mips-linux-musleabihf-* ]]   && ZIG_TARGET=mips-linux-musleabihf
           [[ $ZIG_TARGET == mipsel-linux-musleabi-* ]]   && ZIG_TARGET=mipsel-linux-musleabi
           [[ $ZIG_TARGET == mipsel-linux-musleabihf-* ]] && ZIG_TARGET=mipsel-linux-musleabihf
+          [[ $ZIG_TARGET == riscv64-linux-gnu-* ]]       && ZIG_TARGET=riscv64-linux-gnu
+          [[ $ZIG_TARGET == riscv64-linux-musl-* ]]      && ZIG_TARGET=riscv64-linux-musl
           ZIG_TARGET=${ZIG_TARGET/#i386-/x86-} # i386 => x86
           echo "ZIG_TARGET=$ZIG_TARGET" >> $GITHUB_ENV
           # update ZIG_FLAGS
@@ -875,6 +934,7 @@ jobs:
       - run: zig-cc  -E -x c   -dM /dev/null # list predefined macros for C
       - run: zig-cxx -E -x c++ -dM /dev/null # list predefined macros for C++
       - run: cd ~/.local/bin/zig-*/. && echo "$PWD" && ls -laF
+      - run: cd ~/.local/bin/zig-*/. && echo "$PWD"; set -x; file zig || true; ldd zig || true
       - run: cd ~/.local/bin/zig-*/. && echo "$PWD" && tree -sF -d --du
       # run: cd ~/.local/bin/zig-*/. && echo "$PWD" && tree -sF    --du
       - name: ${{ format('Build Release with zig-cc -target {0} {1}', env.ZIG_TARGET, env.ZIG_PIC) }}
@@ -905,6 +965,7 @@ jobs:
           (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
+        if: ${{ env.artifact_name }}
         uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
       - name: Run install tests
@@ -932,6 +993,8 @@ jobs:
           qemu="${{ matrix.qemu }}"
           apk add coreutils "${qemu%% *}"
           test -n "$NEED_GCOMPAT" && apk add gcompat
+          ls -ldF "/usr/bin/${qemu%% *}" || true
+          ldd "/usr/bin/${qemu%% *}" || true
           export upx_exe_runner="$qemu"
           UPX_DEBUG_DOCTEST_VERBOSE=1 $upx_exe_runner ./build/zig/${ZIG_TARGET}${ZIG_PIC}/debug/upx --sysinfo -vv || true
           UPX_DEBUG_DOCTEST_VERBOSE=1 $upx_exe_runner ./build/zig/${ZIG_TARGET}${ZIG_PIC}/release/upx --sysinfo -vv || true

@@ -28,320 +28,13 @@
 // modern compilers will optimize away much of this code
 
 #include "../util/system_headers.h"
+#include <cmath>
+#include <cstddef>
+#include <cstring>
 #include <vector> // std::vector
 #include "../conf.h"
 #include "../util/membuffer.h"
-
-/*************************************************************************
-// xspan codegen
-**************************************************************************/
-
-namespace {
-template <class T>
-struct TestXSpanCG final {
-    // create a value
-    static noinline XSPAN_0(T) make_span_0_0(T *p, size_t bytes) {
-        XSPAN_0(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_P(T) make_span_p_0(T *p, size_t bytes) {
-        XSPAN_P(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_S(T) make_span_s_0(T *p, size_t bytes) {
-        XSPAN_S(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-
-    static noinline XSPAN_0(T) make_span_0_p(T *p, size_t bytes) {
-        XSPAN_0(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_P(T) make_span_p_p(T *p, size_t bytes) {
-        XSPAN_P(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_S(T) make_span_s_p(T *p, size_t bytes) {
-        XSPAN_S(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-
-    static noinline XSPAN_0(T) make_span_0_s(T *p, size_t bytes) {
-        XSPAN_0(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_P(T) make_span_p_s(T *p, size_t bytes) {
-        XSPAN_P(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_S(T) make_span_s_s(T *p, size_t bytes) {
-        XSPAN_S(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-
-    // define a variable
-    static noinline XSPAN_0(T) var_span_0(T *p, size_t bytes) {
-        XSPAN_0_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_P(T) var_span_p(T *p, size_t bytes) {
-        XSPAN_P_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-    static noinline XSPAN_S(T) var_span_s(T *p, size_t bytes) {
-        XSPAN_S_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return r;
-    }
-
-    // cast to a different type (creates a new value)
-    static noinline XSPAN_0(LE32) type_cast_0(T *p, size_t bytes) {
-        XSPAN_0_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(LE32, r);
-    }
-    static noinline XSPAN_P(LE32) type_cast_p(T *p, size_t bytes) {
-        XSPAN_P_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(LE32, r);
-    }
-    static noinline XSPAN_S(LE32) type_cast_s(T *p, size_t bytes) {
-        XSPAN_S_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(LE32, r);
-    }
-
-    static noinline XSPAN_0(const LE32) type_cast_const_0(T *p, size_t bytes) {
-        XSPAN_0_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(const LE32, r);
-    }
-    static noinline XSPAN_P(const LE32) type_cast_const_p(T *p, size_t bytes) {
-        XSPAN_P_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(const LE32, r);
-    }
-    static noinline XSPAN_S(const LE32) type_cast_const_s(T *p, size_t bytes) {
-        XSPAN_S_VAR(T, const r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        return XSPAN_TYPE_CAST(const LE32, r);
-    }
-
-    // poison a pointer: point to a non-null invalid address
-    static noinline XSPAN_0(T) invalidate_0(T *p, size_t bytes) {
-        XSPAN_0_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        XSPAN_INVALIDATE(r);
-        return r;
-    }
-    static noinline XSPAN_P(T) invalidate_p(T *p, size_t bytes) {
-        XSPAN_P_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        XSPAN_INVALIDATE(r);
-        return r;
-    }
-    static noinline XSPAN_S(T) invalidate_s(T *p, size_t bytes) {
-        XSPAN_S_VAR(T, r, p, XSpanSizeInBytes(bytes));
-        (void) bytes;
-        XSPAN_INVALIDATE(r);
-        return r;
-    }
-};
-} // namespace
-
-TEST_CASE("xspan codegen") {
-    // typedef byte T;
-    typedef int T;
-    T buf[4] = {0, 1, 2, 3};
-    const size_t bytes = acc_vget_acc_hsize_t(sizeof(buf), 0);
-    {
-        auto r = TestXSpanCG<T>::make_span_0_0(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_p_0(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_s_0(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_0_p(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_p_p(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_s_p(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_0_s(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_p_s(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::make_span_s_s(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::var_span_0(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::var_span_p(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::var_span_s(buf, bytes);
-        CHECK(r == buf);
-    }
-    {
-        auto r = TestXSpanCG<T>::type_cast_0(buf, bytes);
-        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
-    }
-    {
-        auto r = TestXSpanCG<T>::type_cast_p(buf, bytes);
-        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
-    }
-    {
-        auto r = TestXSpanCG<T>::type_cast_s(buf, bytes);
-        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
-    }
-    {
-        auto r = TestXSpanCG<T>::invalidate_0(buf, bytes);
-#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
-        (void) r;
-#else
-        CHECK(r != buf);
-        CHECK(r != nullptr);
-#endif
-    }
-    {
-        auto r = TestXSpanCG<T>::invalidate_p(buf, bytes);
-#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
-        (void) r;
-#else
-        CHECK(r != buf);
-        CHECK(r != nullptr);
-#endif
-    }
-    {
-        auto r = TestXSpanCG<T>::invalidate_s(buf, bytes);
-#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
-        (void) r;
-#else
-        CHECK(r != buf);
-        CHECK(r != nullptr);
-#endif
-    }
-    {
-        auto r0 = TestXSpanCG<T>::var_span_0(buf, bytes);
-        auto r1 = TestXSpanCG<T>::var_span_0(buf + 1, bytes - sizeof(T));
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == -1));
-        CHECK((r1 - r0 == 1));
-    }
-    {
-        auto r0 = TestXSpanCG<T>::var_span_p(buf, bytes);
-        auto r1 = TestXSpanCG<T>::var_span_p(buf + 1, bytes - sizeof(T));
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == -1));
-        CHECK((r1 - r0 == 1));
-    }
-    {
-        auto r0 = TestXSpanCG<T>::var_span_s(buf, bytes);
-        auto r1 = TestXSpanCG<T>::var_span_s(buf + 1, bytes - sizeof(T));
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == -1));
-        CHECK((r1 - r0 == 1));
-    }
-    {
-        auto r0 = XSPAN_0_MAKE(T, nullptr);
-        auto r1 = XSPAN_0_MAKE(T, nullptr);
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == 0));
-    }
-    {
-        auto r0 = XSPAN_0_MAKE(const T, nullptr);
-        auto r1 = XSPAN_0_MAKE(T, nullptr);
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == 0));
-    }
-    {
-        auto r0 = XSPAN_0_MAKE(const T, nullptr);
-        auto r1 = XSPAN_0_MAKE(const T, XSPAN_0_MAKE(T, nullptr));
-        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
-        CHECK((r0 - r1 == 0));
-    }
-    CHECK(TestXSpanCG<T>::make_span_0_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_0_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_0_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::type_cast_0(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_p(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_s(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_const_0(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_const_p(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_const_s(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
-#else
-    CHECK(TestXSpanCG<T>::invalidate_0(buf, bytes) != buf);
-    CHECK(TestXSpanCG<T>::invalidate_p(buf, bytes) != buf);
-    CHECK(TestXSpanCG<T>::invalidate_s(buf, bytes) != buf);
-#endif
-    (void) buf;
-    (void) bytes;
-}
-
-TEST_CASE("xspan codegen const") {
-    typedef const byte T;
-    // typedef const int T;
-    T buf[4] = {0, 1, 2, 3};
-    const size_t bytes = acc_vget_acc_hsize_t(sizeof(buf), 0);
-    CHECK(TestXSpanCG<T>::make_span_0_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_0_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_0_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_p_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::make_span_s_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_0(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_p(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::var_span_s(buf, bytes) == buf);
-    CHECK(TestXSpanCG<T>::type_cast_const_0(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_const_p(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-    CHECK(TestXSpanCG<T>::type_cast_const_s(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
-    (void) buf;
-    (void) bytes;
-}
+#undef strlen
 
 /*************************************************************************
 // standard C++ library
@@ -1202,17 +895,21 @@ struct alignas(1) TestCT final {
         return upx::align_up_gap(p, upx_ptraddr_t(16));
     }
 
-    static noinline byte *noinline_ptr_align_down(byte * p, size_t a) noexcept {
+    template <class T>
+    static noinline T *noinline_ptr_align_down(T * p, size_t a) noexcept {
         return ptr_align_down(p, a);
     }
-    static noinline byte *noinline_ptr_align_up(byte * p, size_t a) noexcept {
+    template <class T>
+    static noinline T *noinline_ptr_align_up(T * p, size_t a) noexcept {
         return ptr_align_up(p, a);
     }
 
-    static noinline byte *noinline_ptr_align_down_16(byte * p) noexcept {
+    template <class T>
+    static noinline T *noinline_ptr_align_down_16(T * p) noexcept {
         return ptr_align_down(p, 16);
     }
-    static noinline byte *noinline_ptr_align_up_16(byte * p) noexcept {
+    template <class T>
+    static noinline T *noinline_ptr_align_up_16(T * p) noexcept {
         return ptr_align_up(p, 16);
     }
 };
@@ -1480,6 +1177,20 @@ struct alignas(1) TestXE final {
     static noinline LE32 noinline_make_le32(unsigned v) noexcept { return LE32::make(v); }
     static noinline LE64 noinline_make_le64(upx_uint64_t v) noexcept { return LE64::make(v); }
 
+    static noinline unsigned noinline_get_BE16(BE16 a) noexcept { return unsigned(a); }
+    static noinline unsigned noinline_get_BE32(BE32 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_BE64(BE64 a) noexcept { return upx_uint64_t(a); }
+    static noinline unsigned noinline_get_LE16(LE16 a) noexcept { return unsigned(a); }
+    static noinline unsigned noinline_get_LE32(LE32 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_LE64(LE64 a) noexcept { return upx_uint64_t(a); }
+
+    static noinline upx_uint64_t noinline_get_BE16_u64(BE16 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_BE32_u64(BE32 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_BE64_u64(BE64 a) noexcept { return upx_uint64_t(a); }
+    static noinline upx_uint64_t noinline_get_LE16_u64(LE16 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_LE32_u64(LE32 a) noexcept { return unsigned(a); }
+    static noinline upx_uint64_t noinline_get_LE64_u64(LE64 a) noexcept { return upx_uint64_t(a); }
+
     static noinline bool noinline_equal_be16(BE16 a, unsigned v) noexcept {
         const BE16 b = BE16::make(v);
         return a == b;
@@ -1707,16 +1418,92 @@ struct alignas(1) TestXE final {
         return x_unsign_extend64(v, 64);
     }
 
-    static noinline bool noinline_mem_size_valid_bytes(upx_uint64_t bytes) noexcept {
+    template <class T>
+    static noinline bool noinline_mem_size_valid_bytes(T bytes) noexcept {
         return mem_size_valid_bytes(bytes);
     }
     static noinline upx_rsize_t noinline_mem_size(upx_uint64_t element_size, upx_uint64_t n)
         may_throw {
         return mem_size(element_size, n);
     }
+    static noinline upx_rsize_t noinline_mem_size_1(upx_uint64_t n) may_throw {
+        return mem_size(1, n);
+    }
+    static noinline upx_rsize_t noinline_mem_size_256(upx_uint64_t n) may_throw {
+        return mem_size(256, n);
+    }
+    static noinline upx_rsize_t noinline_mem_size_473(upx_uint64_t n) may_throw {
+        return mem_size(473, n);
+    }
+    static noinline upx_rsize_t noinline_mem_size_4_16384() may_throw { return mem_size(4, 16384); }
+
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_be16(BE16 a) may_throw {
+        return mem_size(ElementSize, a);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_be16(BE16 a, BE16 b) may_throw {
+        return mem_size(ElementSize, a + b);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_be16(BE16 a, BE16 b, BE16 c) may_throw {
+        return mem_size(ElementSize, a + b + c);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_be16(BE16 a, BE16 b, BE16 c, BE16 d) may_throw {
+        return mem_size(ElementSize, a + b + c + d);
+    }
+
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_le16(LE16 a) may_throw {
+        return mem_size(ElementSize, a);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_le16(LE16 a, LE16 b) may_throw {
+        return mem_size(ElementSize, a + b);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_le16(LE16 a, LE16 b, LE16 c) may_throw {
+        return mem_size(ElementSize, a + b + c);
+    }
+    template <upx_uint64_t ElementSize>
+    static noinline upx_rsize_t noinline_mem_size_le16(LE16 a, LE16 b, LE16 c, LE16 d) may_throw {
+        return mem_size(ElementSize, a + b + c + d);
+    }
+
     static noinline upx_rsize_t noinline_mem_size_get_n(upx_uint64_t element_size, upx_uint64_t n)
         may_throw {
         return mem_size_get_n(element_size, n);
+    }
+
+    template <class T>
+    static noinline ptrdiff_t noinline_ptrdiff(const T *a, const T *b) noexcept {
+        return a - b;
+    }
+
+    template <class T>
+    static noinline bool noinline_ptr_cmp_eq(const T *a, const T *b) noexcept {
+        return a == b;
+    }
+    template <class T>
+    static noinline bool noinline_ptr_cmp_ne(const T *a, const T *b) noexcept {
+        return a != b;
+    }
+    template <class T>
+    static noinline bool noinline_ptr_cmp_lt(const T *a, const T *b) noexcept {
+        return a != b && a < b;
+    }
+    template <class T>
+    static noinline bool noinline_ptr_cmp_gt(const T *a, const T *b) noexcept {
+        return a != b && a > b;
+    }
+    template <class T>
+    static noinline bool noinline_ptr_cmp_le(const T *a, const T *b) noexcept {
+        return a == b || a < b;
+    }
+    template <class T>
+    static noinline bool noinline_ptr_cmp_ge(const T *a, const T *b) noexcept {
+        return a == b || a > b;
     }
 
     static noinline void noinline_memcpy_0(void *d, const void *s) noexcept {
@@ -1813,6 +1600,14 @@ struct alignas(1) TestXE final {
     }
     static noinline void noinline_memcpy_769(void *d, const void *s) noexcept {
         upx_memcpy_inline(d, s, 769);
+    }
+
+    static noinline size_t noinline_strlen(const char *a) noexcept { return strlen(a); }
+    static noinline int noinline_strcmp(const char *a, const char *b) noexcept {
+        return strcmp(a, b);
+    }
+    static noinline int noinline_strncmp(const char *a, const char *b, size_t n) noexcept {
+        return strncmp(a, b, n);
     }
 };
 } // namespace
@@ -2109,12 +1904,28 @@ TEST_CASE("upx::run_time 1b") {
         const LE16 le16 = LE16::make(acc_vget_int(v16, 0));
         const LE32 le32 = LE32::make(acc_vget_int(v32, 0));
         const LE64 le64 = LE64::make(acc_vget_acc_int64l_t(v64, 0));
+
+        assert_noexcept2(TestXE::noinline_get_BE16(be16) == 0xf2f1);
+        assert_noexcept2(TestXE::noinline_get_BE32(be32) == 0xf4f3f2f1);
+        assert_noexcept2(TestXE::noinline_get_BE64(be64) == 0xf8f7f6f5f4f3f2f1ull);
+        assert_noexcept2(TestXE::noinline_get_LE16(le16) == 0xf2f1);
+        assert_noexcept2(TestXE::noinline_get_LE32(le32) == 0xf4f3f2f1);
+        assert_noexcept2(TestXE::noinline_get_LE64(le64) == 0xf8f7f6f5f4f3f2f1ull);
+
+        assert_noexcept2(TestXE::noinline_get_BE16_u64(be16) == 0xf2f1);
+        assert_noexcept2(TestXE::noinline_get_BE32_u64(be32) == 0xf4f3f2f1);
+        assert_noexcept2(TestXE::noinline_get_BE64_u64(be64) == 0xf8f7f6f5f4f3f2f1ull);
+        assert_noexcept2(TestXE::noinline_get_LE16_u64(le16) == 0xf2f1);
+        assert_noexcept2(TestXE::noinline_get_LE32_u64(le32) == 0xf4f3f2f1);
+        assert_noexcept2(TestXE::noinline_get_LE64_u64(le64) == 0xf8f7f6f5f4f3f2f1ull);
+
         assert_noexcept2(TestXE::noinline_equal_be16(be16, v32));
         assert_noexcept2(TestXE::noinline_equal_be32(be32, v32));
         assert_noexcept2(TestXE::noinline_equal_be64(be64, v64));
         assert_noexcept2(TestXE::noinline_equal_le16(le16, v32));
         assert_noexcept2(TestXE::noinline_equal_le32(le32, v32));
         assert_noexcept2(TestXE::noinline_equal_le64(le64, v64));
+
         assert_noexcept2(!TestXE::noinline_less_be16(be16, v32));
         assert_noexcept2(!TestXE::noinline_less_be32(be32, v32));
         assert_noexcept2(!TestXE::noinline_less_be64(be64, v64));
@@ -2201,9 +2012,76 @@ TEST_CASE("upx::run_time 1b") {
     {
         const upx_uint64_t element_size = upx_uint64_t(acc_vget_acc_int64l_t(1, 0));
         const upx_uint64_t n = upx_uint64_t(acc_vget_acc_int64l_t(0, 0));
-        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(n));
+        const BE16 x_be16 = BE16::make(acc_vget_int(65536 + 0, 0));
+        const LE16 x_le16 = LE16::make(acc_vget_int(65536 + 0, 0));
+        const BE16 y_be16 = BE16::make(acc_vget_int(65536 + 65535, 0));
+        const LE16 y_le16 = LE16::make(acc_vget_int(65536 + 65535, 0));
+
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_int8_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_uint8_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_int16_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_uint16_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_int32_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_uint32_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_int64_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_uint64_t(n)));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_int128_t(n)));
+        assert_noexcept2(TestXE::noinline_mem_size_valid_bytes(upx_uint128_t(n)));
+#endif
+
         assert_noexcept2(TestXE::noinline_mem_size(element_size, n) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_1(n) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_256(n) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_473(n) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_4_16384() == 65536);
+
+        assert_noexcept2(TestXE::noinline_mem_size_be16<4>(x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<4>(x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<4>(x_be16, x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<4>(x_be16, x_be16, x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<4>(x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<4>(x_le16, x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<4>(x_le16, x_le16, x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<4>(x_le16, x_le16, x_le16, x_le16) == 0);
+
+        assert_noexcept2(TestXE::noinline_mem_size_be16<8192>(x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<8192>(x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<8192>(x_be16, x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_be16<8192>(x_be16, x_be16, x_be16, x_be16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<8192>(x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<8192>(x_le16, x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<8192>(x_le16, x_le16, x_le16) == 0);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<8192>(x_le16, x_le16, x_le16, x_le16) == 0);
+
+        assert_noexcept2(TestXE::noinline_mem_size_be16<8192>(y_be16) == 8192 * 65535);
+        assert_noexcept2(TestXE::noinline_mem_size_le16<8192>(y_le16) == 536862720);
+        CHECK_THROWS(TestXE::noinline_mem_size_be16<8192>(y_be16, y_be16));
+        CHECK_THROWS(TestXE::noinline_mem_size_le16<8192>(y_le16, y_le16));
+
         assert_noexcept2(TestXE::noinline_mem_size_get_n(element_size, n) == 0);
+    }
+    {
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_int8_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_uint8_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_int16_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_uint16_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_int32_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_uint32_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_int64_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_uint64_t>(nullptr, nullptr) == 0);
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_int128_t>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptrdiff<upx_uint128_t>(nullptr, nullptr) == 0);
+#endif
+    }
+    {
+        assert_noexcept2(TestXE::noinline_ptr_cmp_eq<void>(nullptr, nullptr) == 1);
+        assert_noexcept2(TestXE::noinline_ptr_cmp_ne<void>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptr_cmp_lt<void>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptr_cmp_gt<void>(nullptr, nullptr) == 0);
+        assert_noexcept2(TestXE::noinline_ptr_cmp_le<void>(nullptr, nullptr) == 1);
+        assert_noexcept2(TestXE::noinline_ptr_cmp_ge<void>(nullptr, nullptr) == 1);
     }
     if (acc_vget_int(0, 0)) {
         ByteArray(d, 1048576);
@@ -2241,6 +2119,14 @@ TEST_CASE("upx::run_time 1b") {
         TestXE::noinline_memcpy_385(d, s);
         TestXE::noinline_memcpy_769(d, s);
     }
+    if (acc_vget_int(1, 0)) {
+        const int n = acc_vget_int(0, 0);
+        char a[16] = {};
+        char b[16] = {};
+        assert_noexcept2((TestXE::noinline_strlen(a) == 0));
+        assert_noexcept2((TestXE::noinline_strcmp(a, b) == 0));
+        assert_noexcept2((TestXE::noinline_strncmp(a, b, n) == 0));
+    }
 }
 
 TEST_CASE("upx::run_time 2") {
@@ -2255,44 +2141,106 @@ TEST_CASE("upx::run_time 2") {
     assert_noexcept2(TestCT::noinline_align_down_gap_16(p) == 1);
     assert_noexcept2(TestCT::noinline_align_up_16(p) == 16);
     assert_noexcept2(TestCT::noinline_align_up_gap_16(p) == 15);
-    alignas(16) static byte b[16] = {};
-    assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) != nullptr);
-    assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) != nullptr);
-    assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) != nullptr);
-    assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) != nullptr);
-#if !defined(upx_fake_alignas_16)
-#if 1 && (ACC_OS_DOS32) && defined(__DJGPP__)
-    // @COMPILER_BUG @GCC_BUG
-#else
-    assert_noexcept2(ptr_is_aligned(b, 16));
-    assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) == b);
-    assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) == b + 8);
-    assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) == b);
-    assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) == b + 16);
-#endif
-#endif
+    MemBuffer mb(32);
+    mb.clear();
+    void *const mb_a = TestCT::noinline_ptr_align_up_16(mb.getVoidPtr());
+    {
+        const byte *b = upx::ptr_static_cast<const byte *>(mb_a);
+        assert_noexcept2(ptr_is_aligned(b, 16));
+        assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) == b + 8);
+        assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) == b + 16);
+    }
+    {
+        upx_uint16_t *b = upx::ptr_static_cast<upx_uint16_t *>(mb_a);
+        assert_noexcept2(ptr_is_aligned(b, 16));
+        assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) == b + 4);
+        assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) == b + 8);
+    }
+    {
+        upx_uint32_t *b = upx::ptr_static_cast<upx_uint32_t *>(mb_a);
+        assert_noexcept2(ptr_is_aligned(b, 16));
+        assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) == b + 2);
+        assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) == b + 4);
+    }
+    {
+        upx_uint64_t *b = upx::ptr_static_cast<upx_uint64_t *>(mb_a);
+        assert_noexcept2(ptr_is_aligned(b, 16));
+        assert_noexcept2(TestCT::noinline_ptr_align_down(b + 1, a) == b + 1);
+        assert_noexcept2(TestCT::noinline_ptr_align_up(b + 1, a) == b + 1);
+        assert_noexcept2(TestCT::noinline_ptr_align_down_16(b + 1) == b);
+        assert_noexcept2(TestCT::noinline_ptr_align_up_16(b + 1) == b + 2);
+    }
 }
 
 /*************************************************************************
 // codegen
 **************************************************************************/
 
-#if defined(__clang__) && __has_warning("-Wunused-template")
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-template"
-#endif
 #if (ACC_CC_MSC)
 #pragma warning(push)
 #pragma warning(disable : 4310) // warning C4310: cast truncates constant value
 #endif
 
 namespace {
+struct TestCast final {
+    template <class To, class From>
+    static noinline To noinline_cast(From from) noexcept {
+        return To(from);
+    }
+    template <class To, class From>
+    static noinline To noinline_cast2(From, upx_uint64_t from) noexcept {
+        return To(From(from));
+    }
+#if (__SIZEOF_INT128__ == 16)
+    template <class To, class From>
+    static noinline To noinline_cast3(From, upx_uint128_t from) noexcept {
+        return To(From(from));
+    }
+#else
+    template <class To, class From>
+    static noinline To noinline_cast3(From, upx_uint64_t from) noexcept {
+        return To(From(from));
+    }
+#endif
+};
+
 struct TestConstant final {
     template <class T>
     static noinline void noinline_unused(T) noexcept {
         // static_assert(false);
         static_assert(sizeof(T) == 999999);
         assert_noexcept2(false);
+    }
+
+    template <class T>
+    static noinline bool noinline_eq(T a, T b) noexcept {
+        return a == b;
+    }
+    template <class T>
+    static noinline bool noinline_ne(T a, T b) noexcept {
+        return a != b;
+    }
+    template <class T>
+    static noinline bool noinline_lt(T a, T b) noexcept {
+        return a < b;
+    }
+    template <class T>
+    static noinline bool noinline_gt(T a, T b) noexcept {
+        return a > b;
+    }
+    template <class T>
+    static noinline bool noinline_le(T a, T b) noexcept {
+        return a <= b;
+    }
+    template <class T>
+    static noinline bool noinline_ge(T a, T b) noexcept {
+        return a >= b;
     }
 
     template <class T>
@@ -2399,6 +2347,10 @@ struct TestConstant final {
     template <class T>
     static noinline T noinline_mul(T a, T b) noexcept {
         return T(a * b);
+    }
+    template <class T>
+    static noinline T noinline_mul_neg(T a, T b) noexcept {
+        return T(T(0) - T(a * b));
     }
     template <class T>
     static noinline T noinline_div(T a, T b) noexcept {
@@ -2725,6 +2677,150 @@ struct TestConstant final {
     static noinline T noinline_ne3(T n) noexcept {
         return n == 41 ? 11 : T(n + 1);
     }
+    template <class T>
+    static noinline T noinline_ne4(T n) noexcept {
+        return n == 0 ? 0 : T(-1);
+    }
+    template <class T>
+    static noinline T noinline_ne5(T n) noexcept {
+        return n != 0 ? 0 : T(-1);
+    }
+    template <class T>
+    static noinline T noinline_ne6(T n) noexcept {
+        return n == 41 ? 0 : T(-1);
+    }
+    template <class T>
+    static noinline T noinline_ne7(T n) noexcept {
+        return n == 41 || n == 91 ? 0 : T(-1);
+    }
+    template <class T>
+    static noinline T noinline_ne8(T n) noexcept {
+        return n == 41 || n == 91 || n == 117 ? 0 : T(-1);
+    }
+    template <class T>
+    static noinline T noinline_ne9(T n) noexcept {
+        return n == 41 || n == 91 || n == 117 || n == 127 ? 0 : T(-1);
+    }
+
+    template <class T>
+    static noinline T noinline_sw6(T n) noexcept {
+        switch (n) {
+        case 41:
+            return 0;
+        }
+        return T(-1);
+    }
+    template <class T>
+    static noinline T noinline_sw7(T n) noexcept {
+        switch (n) {
+        case 41:
+        case 91:
+            return 0;
+        }
+        return T(-1);
+    }
+    template <class T>
+    static noinline T noinline_sw8(T n) noexcept {
+        switch (n) {
+        case 41:
+        case 91:
+        case 117:
+            return 0;
+        }
+        return T(-1);
+    }
+    template <class T>
+    static noinline T noinline_sw9(T n) noexcept {
+        switch (n) {
+        case 41:
+        case 91:
+        case 117:
+        case 127:
+            return 0;
+        }
+        return T(-1);
+    }
+};
+
+struct TestFloat final {
+    template <class T>
+    static noinline T noinline_ceil(T n) noexcept {
+        return std::ceil(n);
+    }
+    template <class T>
+    static noinline T noinline_floor(T n) noexcept {
+        return std::floor(n);
+    }
+    template <class T>
+    static noinline long noinline_lround(T n) noexcept {
+        // return std::lround(n);
+        return lround(n);
+    }
+    template <class T>
+    static noinline T noinline_round(T n) noexcept {
+        // return std::round(n);
+        return round(n);
+    }
+    template <class T>
+    static noinline T noinline_trunc(T n) noexcept {
+        // return std::trunc(n);
+        return trunc(n);
+    }
+
+    template <class T>
+    static noinline T noinline_sqrt(T n) noexcept {
+        return std::sqrt(n);
+    }
+    template <class T>
+    static noinline T noinline_sqrt2(T n) noexcept {
+        return std::sqrt(n * n);
+    }
+    template <class T>
+    static noinline T noinline_sqrt2p(T a, T b) noexcept {
+        return std::sqrt(a * a + b * b);
+    }
+    template <class T>
+    static noinline T noinline_sqrt2m(T a, T b) noexcept {
+        return std::sqrt(a * a - b * b);
+    }
+
+    template <class T>
+    static noinline T noinline_min(T a, T b) noexcept {
+        return b < a ? b : a;
+    }
+    template <class T>
+    static noinline T noinline_max(T a, T b) noexcept {
+        return a < b ? b : a;
+    }
+
+    template <class T>
+    static noinline T noinline_sin(T n) noexcept {
+        return std::sin(n);
+    }
+    template <class T>
+    static noinline T noinline_cos(T n) noexcept {
+        return std::cos(n);
+    }
+    template <class T>
+    static noinline T noinline_tan(T n) noexcept {
+        return std::tan(n);
+    }
+    template <class T>
+    static noinline T noinline_asin(T n) noexcept {
+        return std::asin(n);
+    }
+    template <class T>
+    static noinline T noinline_acos(T n) noexcept {
+        return std::acos(n);
+    }
+    template <class T>
+    static noinline T noinline_atan(T n) noexcept {
+        return std::atan(n);
+    }
+    template <class T>
+    static noinline T noinline_atan2(T a, T b) noexcept {
+        return std::atan2(a, b);
+    }
 };
 
 template <class T>
@@ -2763,12 +2859,528 @@ struct TestXX final {
 };
 } // namespace
 
+TEST_CASE("codegen cast") {
+    const int n = acc_vget_int(0, 0);
+    {
+        typedef upx_int8_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_uint8_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_int16_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_uint16_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_int32_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_uint32_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_int64_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef upx_uint64_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+#if (__SIZEOF_INT128__ == 16)
+        typedef upx_int128_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+#endif
+    }
+    {
+#if (__SIZEOF_INT128__ == 16)
+        typedef upx_uint128_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+#endif
+    }
+    {
+        typedef float T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    {
+        typedef double T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n)) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n)) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n)) == 0));
+    }
+    (void) n;
+}
+
+TEST_CASE("codegen cast 2+3") {
+#define noinline_cast noinline_cast3
+    const int n = acc_vget_int(0, 0);
+    {
+        typedef upx_int8_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_uint8_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_int16_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_uint16_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_int32_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_uint32_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_int64_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef upx_uint64_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+#if (__SIZEOF_INT128__ == 16)
+        typedef upx_int128_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n), n) == 0));
+#endif
+    }
+    {
+#if (__SIZEOF_INT128__ == 16)
+        typedef upx_uint128_t T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(double(n), n) == 0));
+#endif
+    }
+    {
+        typedef float T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    {
+        typedef double T;
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint8_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint16_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint32_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int64_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint64_t(n), n) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_int128_t(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast<T>(upx_uint128_t(n), n) == 0));
+#endif
+        assert_noexcept2((TestCast::noinline_cast2<T>(float(n), n) == 0));
+        assert_noexcept2((TestCast::noinline_cast2<T>(double(n), n) == 0));
+    }
+    (void) n;
+#undef noinline_cast
+}
+
 TEST_CASE("codegen constant") {
     const int n = acc_vget_int(0, 0);
     const int a = acc_vget_int(0, 0);
     const int b = acc_vget_int(1, 0);
     const bool f = acc_vget_int(0, 0);
     const bool t = acc_vget_int(1, 0);
+#if defined(__m68k__) && (__GNUC__ == 15)
+    // @COMPILER_BUG @GCC_BUG
+    if (acc_vget_int(1, 0))
+        return;
+#endif
+    {
+        assert_noexcept2((TestConstant::noinline_eq(upx_int8_t(a), upx_int8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_uint8_t(a), upx_uint8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_int16_t(a), upx_int16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_uint16_t(a), upx_uint16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_int32_t(a), upx_int32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_uint32_t(a), upx_uint32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_int64_t(a), upx_int64_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_uint64_t(a), upx_uint64_t(b)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_eq(upx_int128_t(a), upx_int128_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(upx_uint128_t(a), upx_uint128_t(b)) == 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_eq(float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_eq(double(a), double(b)) == 0));
+
+        assert_noexcept2((TestConstant::noinline_ne(upx_int8_t(a), upx_int8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_uint8_t(a), upx_uint8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_int16_t(a), upx_int16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_uint16_t(a), upx_uint16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_int32_t(a), upx_int32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_uint32_t(a), upx_uint32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_int64_t(a), upx_int64_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_uint64_t(a), upx_uint64_t(b)) == 1));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne(upx_int128_t(a), upx_int128_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(upx_uint128_t(a), upx_uint128_t(b)) == 1));
+#endif
+        assert_noexcept2((TestConstant::noinline_ne(float(a), float(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_ne(double(a), double(b)) == 1));
+
+        assert_noexcept2((TestConstant::noinline_lt(upx_int8_t(a), upx_int8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_uint8_t(a), upx_uint8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_int16_t(a), upx_int16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_uint16_t(a), upx_uint16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_int32_t(a), upx_int32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_uint32_t(a), upx_uint32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_int64_t(a), upx_int64_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_uint64_t(a), upx_uint64_t(b)) == 1));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_lt(upx_int128_t(a), upx_int128_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(upx_uint128_t(a), upx_uint128_t(b)) == 1));
+#endif
+        assert_noexcept2((TestConstant::noinline_lt(float(a), float(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_lt(double(a), double(b)) == 1));
+
+        assert_noexcept2((TestConstant::noinline_gt(upx_int8_t(a), upx_int8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_uint8_t(a), upx_uint8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_int16_t(a), upx_int16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_uint16_t(a), upx_uint16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_int32_t(a), upx_int32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_uint32_t(a), upx_uint32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_int64_t(a), upx_int64_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_uint64_t(a), upx_uint64_t(b)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_gt(upx_int128_t(a), upx_int128_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(upx_uint128_t(a), upx_uint128_t(b)) == 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_gt(float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_gt(double(a), double(b)) == 0));
+
+        assert_noexcept2((TestConstant::noinline_le(upx_int8_t(a), upx_int8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_uint8_t(a), upx_uint8_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_int16_t(a), upx_int16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_uint16_t(a), upx_uint16_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_int32_t(a), upx_int32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_uint32_t(a), upx_uint32_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_int64_t(a), upx_int64_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_uint64_t(a), upx_uint64_t(b)) == 1));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_le(upx_int128_t(a), upx_int128_t(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(upx_uint128_t(a), upx_uint128_t(b)) == 1));
+#endif
+        assert_noexcept2((TestConstant::noinline_le(float(a), float(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_le(double(a), double(b)) == 1));
+
+        assert_noexcept2((TestConstant::noinline_ge(upx_int8_t(a), upx_int8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_uint8_t(a), upx_uint8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_int16_t(a), upx_int16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_uint16_t(a), upx_uint16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_int32_t(a), upx_int32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_uint32_t(a), upx_uint32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_int64_t(a), upx_int64_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_uint64_t(a), upx_uint64_t(b)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ge(upx_int128_t(a), upx_int128_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(upx_uint128_t(a), upx_uint128_t(b)) == 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_ge(float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_ge(double(a), double(b)) == 0));
+    }
     {
         assert_noexcept2((TestConstant::noinline_zero(upx_int8_t(n)) == 0));
         assert_noexcept2((TestConstant::noinline_zero(upx_uint8_t(n)) == 0));
@@ -2782,6 +3394,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_zero(upx_int128_t(n)) == 0));
         assert_noexcept2((TestConstant::noinline_zero(upx_uint128_t(n)) == 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_zero(float(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_zero(double(n)) == 0));
 
         assert_noexcept2((TestConstant::noinline_one(upx_int8_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_one(upx_uint8_t(n)) == 1));
@@ -2791,6 +3405,12 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_one(upx_uint32_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_one(upx_int64_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_one(upx_uint64_t(n)) == 1));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_one(upx_int128_t(n)) == 1));
+        assert_noexcept2((TestConstant::noinline_one(upx_uint128_t(n)) == 1));
+#endif
+        assert_noexcept2((TestConstant::noinline_one(float(n)) == 1));
+        assert_noexcept2((TestConstant::noinline_one(double(n)) == 1));
 
         assert_noexcept2((TestConstant::noinline_minus_one(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_minus_one(upx_uint8_t(n)) == 0xff));
@@ -2801,6 +3421,12 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_minus_one(upx_int64_t(n)) == -1));
         assert_noexcept2(
             (TestConstant::noinline_minus_one(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_minus_one(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_minus_one(upx_uint128_t(n)) != 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_minus_one(float(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_minus_one(double(n)) == -1));
 
         assert_noexcept2((TestConstant::noinline_0xff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_0xff(upx_uint8_t(n)) == 0xff));
@@ -2810,6 +3436,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_0xff(upx_uint32_t(n)) == 0xff));
         assert_noexcept2((TestConstant::noinline_0xff(upx_int64_t(n)) == 0xff));
         assert_noexcept2((TestConstant::noinline_0xff(upx_uint64_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_0xff(float(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_0xff(double(n)) == 0xff));
 
         assert_noexcept2((TestConstant::noinline_0xffff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_0xffff(upx_uint8_t(n)) == 0xff));
@@ -2819,6 +3447,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_0xffff(upx_uint32_t(n)) == 0xffff));
         assert_noexcept2((TestConstant::noinline_0xffff(upx_int64_t(n)) == 0xffff));
         assert_noexcept2((TestConstant::noinline_0xffff(upx_uint64_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_0xffff(float(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_0xffff(double(n)) == 0xffff));
 
         assert_noexcept2((TestConstant::noinline_0xffffffff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_0xffffffff(upx_uint8_t(n)) == 0xff));
@@ -2828,6 +3458,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_0xffffffff(upx_uint32_t(n)) == 0xffffffff));
         assert_noexcept2((TestConstant::noinline_0xffffffff(upx_int64_t(n)) == 0xffffffff));
         assert_noexcept2((TestConstant::noinline_0xffffffff(upx_uint64_t(n)) == 0xffffffff));
+        // assert_noexcept2((TestConstant::noinline_0xffffffff(float(n)) == 0x100000000ll));
+        assert_noexcept2((TestConstant::noinline_0xffffffff(double(n)) == 0xffffffff));
 
         assert_noexcept2((TestConstant::noinline_add_zero(upx_int8_t(n)) == 0));
         assert_noexcept2((TestConstant::noinline_add_zero(upx_uint8_t(n)) == 0));
@@ -2837,6 +3469,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_zero(upx_uint32_t(n)) == 0));
         assert_noexcept2((TestConstant::noinline_add_zero(upx_int64_t(n)) == 0));
         assert_noexcept2((TestConstant::noinline_add_zero(upx_uint64_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_add_zero(float(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_add_zero(double(n)) == 0));
 
         assert_noexcept2((TestConstant::noinline_add_one(upx_int8_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_add_one(upx_uint8_t(n)) == 1));
@@ -2850,6 +3484,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_one(upx_int128_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_add_one(upx_uint128_t(n)) == 1));
 #endif
+        assert_noexcept2((TestConstant::noinline_add_one(float(n)) == 1));
+        assert_noexcept2((TestConstant::noinline_add_one(double(n)) == 1));
 
         assert_noexcept2((TestConstant::noinline_add_minus_one(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_add_minus_one(upx_uint8_t(n)) == 0xff));
@@ -2864,6 +3500,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_minus_one(upx_int128_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_add_minus_one(upx_uint128_t(n)) != 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_add_minus_one(float(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_add_minus_one(double(n)) == -1));
 
         assert_noexcept2((TestConstant::noinline_add_0xff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_add_0xff(upx_uint8_t(n)) == 0xff));
@@ -2873,6 +3511,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_0xff(upx_uint32_t(n)) == 0xff));
         assert_noexcept2((TestConstant::noinline_add_0xff(upx_int64_t(n)) == 0xff));
         assert_noexcept2((TestConstant::noinline_add_0xff(upx_uint64_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_add_0xff(float(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_add_0xff(double(n)) == 0xff));
 
         assert_noexcept2((TestConstant::noinline_add_0xffff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_add_0xffff(upx_uint8_t(n)) == 0xff));
@@ -2882,6 +3522,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_0xffff(upx_uint32_t(n)) == 0xffff));
         assert_noexcept2((TestConstant::noinline_add_0xffff(upx_int64_t(n)) == 0xffff));
         assert_noexcept2((TestConstant::noinline_add_0xffff(upx_uint64_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_add_0xffff(float(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_add_0xffff(double(n)) == 0xffff));
 
         assert_noexcept2((TestConstant::noinline_add_0xffffffff(upx_int8_t(n)) == -1));
         assert_noexcept2((TestConstant::noinline_add_0xffffffff(upx_uint8_t(n)) == 0xff));
@@ -2891,6 +3533,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_0xffffffff(upx_uint32_t(n)) == 0xffffffff));
         assert_noexcept2((TestConstant::noinline_add_0xffffffff(upx_int64_t(n)) == 0xffffffff));
         assert_noexcept2((TestConstant::noinline_add_0xffffffff(upx_uint64_t(n)) == 0xffffffff));
+        // assert_noexcept2((TestConstant::noinline_add_0xffffffff(float(n)) == 0x100000000ll));
+        assert_noexcept2((TestConstant::noinline_add_0xffffffff(double(n)) == 0xffffffff));
 
         assert_noexcept2((TestConstant::noinline_add_0x0102030405060708(upx_int8_t(n)) != 0));
         assert_noexcept2((TestConstant::noinline_add_0x0102030405060708(upx_uint8_t(n)) != 0));
@@ -3006,6 +3650,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add(upx_int128_t(a), upx_int128_t(b)) == 1));
         assert_noexcept2((TestConstant::noinline_add(upx_uint128_t(a), upx_uint128_t(b)) == 1));
 #endif
+        assert_noexcept2((TestConstant::noinline_add(float(a), float(b)) == 1));
+        assert_noexcept2((TestConstant::noinline_add(double(a), double(b)) == 1));
 
         assert_noexcept2((TestConstant::noinline_sub(upx_int8_t(a), upx_int8_t(b)) == -1));
         assert_noexcept2((TestConstant::noinline_sub(upx_uint8_t(a), upx_uint8_t(b)) == 0xff));
@@ -3021,6 +3667,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_sub(upx_int128_t(a), upx_int128_t(b)) == -1));
         assert_noexcept2((TestConstant::noinline_sub(upx_uint128_t(a), upx_uint128_t(b)) != 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_sub(float(a), float(b)) == -1));
+        assert_noexcept2((TestConstant::noinline_sub(double(a), double(b)) == -1));
 
         assert_noexcept2((TestConstant::noinline_mul(upx_int8_t(a), upx_int8_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_mul(upx_uint8_t(a), upx_uint8_t(b)) == 0));
@@ -3034,6 +3682,23 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_mul(upx_int128_t(a), upx_int128_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_mul(upx_uint128_t(a), upx_uint128_t(b)) == 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_mul(float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul(double(a), double(b)) == 0));
+
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_int8_t(a), upx_int8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_uint8_t(a), upx_uint8_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_int16_t(a), upx_int16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_uint16_t(a), upx_uint16_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_int32_t(a), upx_int32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_uint32_t(a), upx_uint32_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_int64_t(a), upx_int64_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_uint64_t(a), upx_uint64_t(b)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_int128_t(a), upx_int128_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_mul_neg(upx_uint128_t(a), upx_uint128_t(b)) == 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_mul_neg(float(a), float(b)) != 1));
+        assert_noexcept2((TestConstant::noinline_mul_neg(double(a), double(b)) != 1));
 
         assert_noexcept2((TestConstant::noinline_div(upx_int8_t(a), upx_int8_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_div(upx_uint8_t(a), upx_uint8_t(b)) == 0));
@@ -3047,6 +3712,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_div(upx_int128_t(a), upx_int128_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_div(upx_uint128_t(a), upx_uint128_t(b)) == 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_div(float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_div(double(a), double(b)) == 0));
 
         assert_noexcept2((TestConstant::noinline_mod(upx_int8_t(a), upx_int8_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_mod(upx_uint8_t(a), upx_uint8_t(b)) == 0));
@@ -3126,6 +3793,8 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_add_mul(upx_uint128_t(n), upx_uint128_t(a),
                                                          upx_uint128_t(b)) == 0));
 #endif
+        assert_noexcept2((TestConstant::noinline_add_mul(float(n), float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_add_mul(double(n), double(a), double(b)) == 0));
 
         assert_noexcept2(
             (TestConstant::noinline_add_div(upx_int8_t(n), upx_int8_t(a), upx_int8_t(b)) == 0));
@@ -3143,6 +3812,14 @@ TEST_CASE("codegen constant") {
             (TestConstant::noinline_add_div(upx_int64_t(n), upx_int64_t(a), upx_int64_t(b)) == 0));
         assert_noexcept2((TestConstant::noinline_add_div(upx_uint64_t(n), upx_uint64_t(a),
                                                          upx_uint64_t(b)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_add_div(upx_int128_t(n), upx_int128_t(a),
+                                                         upx_int128_t(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_add_div(upx_uint128_t(n), upx_uint128_t(a),
+                                                         upx_uint128_t(b)) == 0));
+#endif
+        assert_noexcept2((TestConstant::noinline_add_div(float(n), float(a), float(b)) == 0));
+        assert_noexcept2((TestConstant::noinline_add_div(double(n), double(a), double(b)) == 0));
 
         assert_noexcept2(
             (TestConstant::noinline_add_mod(upx_int8_t(n), upx_int8_t(a), upx_int8_t(b)) == 0));
@@ -3180,6 +3857,100 @@ TEST_CASE("codegen constant") {
     }
     {
         typedef size_t T;
+        assert_noexcept2((TestConstant::noinline_xadd_0<T>() == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_1<T>(n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_2<T>(n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_3<T>(n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_4<T>(n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_5<T>(n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_6<T>(n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_7<T>(n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_8<T>(n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_9<T>(n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_10<T>(n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_11<T>(n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_12<T>(n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_13<T>(n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_14<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_15<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_16<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_17<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_18<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_19<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_20<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_21<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_22<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_23<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_24<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_25<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                               n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_26<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                               n, n, n, n, n, n, n, n) == 0));
+    }
+    {
+        typedef float T;
+        assert_noexcept2((TestConstant::noinline_xadd_0<T>() == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_1<T>(n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_2<T>(n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_3<T>(n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_4<T>(n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_5<T>(n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_6<T>(n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_7<T>(n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_8<T>(n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_9<T>(n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_10<T>(n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_11<T>(n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_12<T>(n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_13<T>(n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_14<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_15<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_16<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_17<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_18<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_19<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_20<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_21<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_22<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_23<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2((TestConstant::noinline_xadd_24<T>(n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                                            n, n, n, n, n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_25<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                               n, n, n, n, n, n, n) == 0));
+        assert_noexcept2(
+            (TestConstant::noinline_xadd_26<T>(n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n, n,
+                                               n, n, n, n, n, n, n, n) == 0));
+    }
+    {
+        typedef double T;
         assert_noexcept2((TestConstant::noinline_xadd_0<T>() == 0));
         assert_noexcept2((TestConstant::noinline_xadd_1<T>(n) == 0));
         assert_noexcept2((TestConstant::noinline_xadd_2<T>(n, n) == 0));
@@ -3426,6 +4197,137 @@ TEST_CASE("codegen constant") {
         assert_noexcept2((TestConstant::noinline_ne3(upx_int128_t(n)) == 1));
         assert_noexcept2((TestConstant::noinline_ne3(upx_uint128_t(n)) == 1));
 #endif
+
+        assert_noexcept2((TestConstant::noinline_ne4(upx_int8_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_uint8_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_int16_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_uint16_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_int32_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_uint32_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_int64_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_uint64_t(n)) == 0));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne4(upx_int128_t(n)) == 0));
+        assert_noexcept2((TestConstant::noinline_ne4(upx_uint128_t(n)) == 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_ne5(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne5(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne5(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_ne6(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne6(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne6(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_ne7(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne7(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne7(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_ne8(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne8(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne8(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_ne9(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_ne9(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_ne9(upx_uint128_t(n)) != 0));
+#endif
+    }
+    {
+        assert_noexcept2((TestConstant::noinline_sw6(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_sw6(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw6(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_sw7(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_sw7(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw7(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_sw8(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_sw8(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw8(upx_uint128_t(n)) != 0));
+#endif
+
+        assert_noexcept2((TestConstant::noinline_sw9(upx_int8_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_uint8_t(n)) == 0xff));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_int16_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_uint16_t(n)) == 0xffff));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_int32_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_uint32_t(n)) == 0xffffffff));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_int64_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_uint64_t(n)) == 0xffffffffffffffffULL));
+#if (__SIZEOF_INT128__ == 16)
+        assert_noexcept2((TestConstant::noinline_sw9(upx_int128_t(n)) == -1));
+        assert_noexcept2((TestConstant::noinline_sw9(upx_uint128_t(n)) != 0));
+#endif
     }
     {
         const int n1 = acc_vget_int(65535, 0);
@@ -3446,6 +4348,64 @@ TEST_CASE("codegen constant") {
     (void) b;
     (void) f;
     (void) t;
+}
+
+TEST_CASE("codegen float") {
+    const int n = acc_vget_int(0, 0);
+    const int a = acc_vget_int(0, 0);
+    const int b = acc_vget_int(1, 0);
+#if defined(__FAST_MATH__)
+    if (acc_vget_int(1, 0))
+        return;
+#endif
+    {
+        assert_noexcept2((TestFloat::noinline_ceil(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_ceil(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_floor(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_floor(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_lround(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_lround(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_round(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_round(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_trunc(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_trunc(double(n)) == 0));
+    }
+    {
+        assert_noexcept2((TestFloat::noinline_sqrt(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_sqrt(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_sqrt2(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_sqrt2(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_sqrt2p(float(a), float(b)) == 1));
+        assert_noexcept2((TestFloat::noinline_sqrt2p(double(a), double(b)) == 1));
+        assert_noexcept2((TestFloat::noinline_sqrt2m(float(b), float(a)) == 1));
+        assert_noexcept2((TestFloat::noinline_sqrt2m(double(b), double(a)) == 1));
+        assert_noexcept2((TestFloat::noinline_min(float(a), float(b)) == 0));
+        assert_noexcept2((TestFloat::noinline_min(double(a), double(b)) == 0));
+        assert_noexcept2((TestFloat::noinline_max(float(a), float(b)) == 1));
+        assert_noexcept2((TestFloat::noinline_max(double(a), double(b)) == 1));
+    }
+    {
+#if defined(__m68k__) && defined(__atarist__) && defined(__GNUC__)
+#else
+        assert_noexcept2((TestFloat::noinline_sin(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_sin(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_cos(float(n)) != 0));
+        assert_noexcept2((TestFloat::noinline_cos(double(n)) != 0));
+        assert_noexcept2((TestFloat::noinline_tan(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_tan(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_asin(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_asin(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_acos(float(n)) != 0));
+        assert_noexcept2((TestFloat::noinline_acos(double(n)) != 0));
+        assert_noexcept2((TestFloat::noinline_atan(float(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_atan(double(n)) == 0));
+        assert_noexcept2((TestFloat::noinline_atan2(float(a), float(b)) == 0));
+        assert_noexcept2((TestFloat::noinline_atan2(double(a), double(b)) == 0));
+#endif
+    }
+    (void) n;
+    (void) a;
+    (void) b;
 }
 
 TEST_CASE("codegen") {
@@ -3845,9 +4805,6 @@ TEST_CASE("codegen") {
     (void) n;
 }
 
-#if defined(__clang__) && __has_warning("-Wunused-template")
-#pragma clang diagnostic pop
-#endif
 #if (ACC_CC_MSC)
 #pragma warning(pop)
 #endif
@@ -4175,7 +5132,7 @@ struct TestTriBool final {
         static_assert(sizeof(T) == sizeof(typename T::underlying_type));
         // i386: "long long" enum align bug/ABI problem on older compilers
         static_assert(alignof(T) <= alignof(typename T::underlying_type));
-#elif defined(__i386__) && defined(__clang__) && (__clang__ < 6)
+#elif defined(__i386__) && defined(__clang__) && (__clang__ < 8)
         static_assert(sizeof(T) == sizeof(typename T::underlying_type));
         // i386: "long long" enum align bug/ABI problem on older compilers
         static_assert(alignof(T) <= alignof(typename T::underlying_type));
@@ -4294,6 +5251,317 @@ TEST_CASE("upx::TriBool") {
     TestTriBool<TriBool<upx_int64_t, true> >::test(true);
     TestTriBool<TriBool<upx_uint64_t, true> >::test(true);
 #endif
+}
+
+/*************************************************************************
+// xspan codegen
+**************************************************************************/
+
+namespace {
+template <class T>
+struct TestXSpanCG final {
+    // create a value
+    static noinline XSPAN_0(T) make_span_0_0(T *p, size_t bytes) {
+        XSPAN_0(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_P(T) make_span_p_0(T *p, size_t bytes) {
+        XSPAN_P(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_S(T) make_span_s_0(T *p, size_t bytes) {
+        XSPAN_S(T) r = XSPAN_0_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+
+    static noinline XSPAN_0(T) make_span_0_p(T *p, size_t bytes) {
+        XSPAN_0(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_P(T) make_span_p_p(T *p, size_t bytes) {
+        XSPAN_P(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_S(T) make_span_s_p(T *p, size_t bytes) {
+        XSPAN_S(T) r = XSPAN_P_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+
+    static noinline XSPAN_0(T) make_span_0_s(T *p, size_t bytes) {
+        XSPAN_0(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_P(T) make_span_p_s(T *p, size_t bytes) {
+        XSPAN_P(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_S(T) make_span_s_s(T *p, size_t bytes) {
+        XSPAN_S(T) r = XSPAN_S_MAKE(T, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+
+    // define a variable
+    static noinline XSPAN_0(T) var_span_0(T *p, size_t bytes) {
+        XSPAN_0_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_P(T) var_span_p(T *p, size_t bytes) {
+        XSPAN_P_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+    static noinline XSPAN_S(T) var_span_s(T *p, size_t bytes) {
+        XSPAN_S_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return r;
+    }
+
+    // cast to a different type (creates a new value)
+    static noinline XSPAN_0(LE32) type_cast_0(T *p, size_t bytes) {
+        XSPAN_0_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(LE32, r);
+    }
+    static noinline XSPAN_P(LE32) type_cast_p(T *p, size_t bytes) {
+        XSPAN_P_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(LE32, r);
+    }
+    static noinline XSPAN_S(LE32) type_cast_s(T *p, size_t bytes) {
+        XSPAN_S_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(LE32, r);
+    }
+
+    static noinline XSPAN_0(const LE32) type_cast_const_0(T *p, size_t bytes) {
+        XSPAN_0_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(const LE32, r);
+    }
+    static noinline XSPAN_P(const LE32) type_cast_const_p(T *p, size_t bytes) {
+        XSPAN_P_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(const LE32, r);
+    }
+    static noinline XSPAN_S(const LE32) type_cast_const_s(T *p, size_t bytes) {
+        XSPAN_S_VAR(T, const r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        return XSPAN_TYPE_CAST(const LE32, r);
+    }
+
+    // poison a pointer: point to a non-null invalid address
+    static noinline XSPAN_0(T) invalidate_0(T *p, size_t bytes) {
+        XSPAN_0_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        XSPAN_INVALIDATE(r);
+        return r;
+    }
+    static noinline XSPAN_P(T) invalidate_p(T *p, size_t bytes) {
+        XSPAN_P_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        XSPAN_INVALIDATE(r);
+        return r;
+    }
+    static noinline XSPAN_S(T) invalidate_s(T *p, size_t bytes) {
+        XSPAN_S_VAR(T, r, p, XSpanSizeInBytes(bytes));
+        (void) bytes;
+        XSPAN_INVALIDATE(r);
+        return r;
+    }
+};
+} // namespace
+
+TEST_CASE("xspan codegen") {
+    // typedef byte T;
+    typedef int T;
+    T buf[4] = {0, 1, 2, 3};
+    const size_t bytes = acc_vget_acc_hsize_t(sizeof(buf), 0);
+    {
+        auto r = TestXSpanCG<T>::make_span_0_0(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_p_0(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_s_0(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_0_p(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_p_p(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_s_p(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_0_s(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_p_s(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::make_span_s_s(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::var_span_0(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::var_span_p(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::var_span_s(buf, bytes);
+        CHECK(r == buf);
+    }
+    {
+        auto r = TestXSpanCG<T>::type_cast_0(buf, bytes);
+        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
+    }
+    {
+        auto r = TestXSpanCG<T>::type_cast_p(buf, bytes);
+        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
+    }
+    {
+        auto r = TestXSpanCG<T>::type_cast_s(buf, bytes);
+        CHECK(r == upx::ptr_static_cast<LE32 *>(buf));
+    }
+    {
+        auto r = TestXSpanCG<T>::invalidate_0(buf, bytes);
+#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
+        (void) r;
+#else
+        CHECK(r != buf);
+        CHECK(r != nullptr);
+#endif
+    }
+    {
+        auto r = TestXSpanCG<T>::invalidate_p(buf, bytes);
+#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
+        (void) r;
+#else
+        CHECK(r != buf);
+        CHECK(r != nullptr);
+#endif
+    }
+    {
+        auto r = TestXSpanCG<T>::invalidate_s(buf, bytes);
+#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
+        (void) r;
+#else
+        CHECK(r != buf);
+        CHECK(r != nullptr);
+#endif
+    }
+    {
+        auto r0 = TestXSpanCG<T>::var_span_0(buf, bytes);
+        auto r1 = TestXSpanCG<T>::var_span_0(buf + 1, bytes - sizeof(T));
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == -1));
+        CHECK((r1 - r0 == 1));
+    }
+    {
+        auto r0 = TestXSpanCG<T>::var_span_p(buf, bytes);
+        auto r1 = TestXSpanCG<T>::var_span_p(buf + 1, bytes - sizeof(T));
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == -1));
+        CHECK((r1 - r0 == 1));
+    }
+    {
+        auto r0 = TestXSpanCG<T>::var_span_s(buf, bytes);
+        auto r1 = TestXSpanCG<T>::var_span_s(buf + 1, bytes - sizeof(T));
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == -1));
+        CHECK((r1 - r0 == 1));
+    }
+    {
+        auto r0 = XSPAN_0_MAKE(T, nullptr);
+        auto r1 = XSPAN_0_MAKE(T, nullptr);
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == 0));
+    }
+    {
+        auto r0 = XSPAN_0_MAKE(const T, nullptr);
+        auto r1 = XSPAN_0_MAKE(T, nullptr);
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == 0));
+    }
+    {
+        auto r0 = XSPAN_0_MAKE(const T, nullptr);
+        auto r1 = XSPAN_0_MAKE(const T, XSPAN_0_MAKE(T, nullptr));
+        CHECK(std::is_same_v<decltype(r0 - r1), ptrdiff_t>);
+        CHECK((r0 - r1 == 0));
+    }
+    CHECK(TestXSpanCG<T>::make_span_0_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_0_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_0_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::type_cast_0(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_p(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_s(buf, bytes) == upx::ptr_static_cast<LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_const_0(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_const_p(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_const_s(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+#if defined(__CHERI__) && defined(__CHERI_PURE_CAPABILITY__)
+#else
+    CHECK(TestXSpanCG<T>::invalidate_0(buf, bytes) != buf);
+    CHECK(TestXSpanCG<T>::invalidate_p(buf, bytes) != buf);
+    CHECK(TestXSpanCG<T>::invalidate_s(buf, bytes) != buf);
+#endif
+    (void) buf;
+    (void) bytes;
+}
+
+TEST_CASE("xspan codegen const") {
+    typedef const byte T;
+    // typedef const int T;
+    T buf[4] = {0, 1, 2, 3};
+    const size_t bytes = acc_vget_acc_hsize_t(sizeof(buf), 0);
+    CHECK(TestXSpanCG<T>::make_span_0_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_0_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_0_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_p_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::make_span_s_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_0(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_p(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::var_span_s(buf, bytes) == buf);
+    CHECK(TestXSpanCG<T>::type_cast_const_0(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_const_p(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+    CHECK(TestXSpanCG<T>::type_cast_const_s(buf, bytes) == upx::ptr_static_cast<const LE32 *>(buf));
+    (void) buf;
+    (void) bytes;
 }
 
 /* vim:set ts=4 sw=4 et: */

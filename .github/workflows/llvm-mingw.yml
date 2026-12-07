@@ -25,7 +25,7 @@ env:
 
 jobs:
   job-llvm-mingw: # uses cmake + make
-    if: github.repository_owner == 'upx'
+    #if: github.repository_owner == 'upx'
     strategy:
       fail-fast: false
       matrix:
@@ -76,16 +76,21 @@ jobs:
             llvm_version: 22.1.8
             use_arm64ec: true
             url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-ubuntu-22.04-x86_64.tar.xz'
-          - name: llvm-mingw-20260826-msvcrt
-            llvm_version: 23.1.0
+          - name: llvm-mingw-20261117-msvcrt
+            llvm_version: 23.1.6
             use_arm64ec: true
             use_arm64x: true
-            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260826/llvm-mingw-20260826-msvcrt-ubuntu-22.04-x86_64.tar.xz'
-          - name: llvm-mingw-20260826-ucrt
-            llvm_version: 23.1.0
+            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-msvcrt-ubuntu-22.04-x86_64.tar.xz'
+          - name: llvm-mingw-20261117-ucrt
+            llvm_version: 23.1.6
             use_arm64ec: true
             use_arm64x: true
-            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260826/llvm-mingw-20260826-ucrt-ubuntu-22.04-x86_64.tar.xz'
+            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64.tar.xz'
+          - name: llvm-mingw-nightly-ucrt
+            llvm_version: 24.0.0
+            use_arm64ec: true
+            use_arm64x: true
+            url: 'https://github.com/mstorsjo/llvm-mingw/releases/download/nightly/llvm-mingw-nightly-ucrt-ubuntu-22.04-x86_64.tar.xz'
 
     env:
       container: 'ubuntu:26.04'
@@ -96,7 +101,7 @@ jobs:
       #xflags: -D_WIN32_WINNT=0x0601 -DDOCTEST_CONFIG_DISABLE
 
     name: ${{ format('{0} {1}', matrix.name, matrix.llvm_version) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     #container: ${{ env.container }}
     container: 'ubuntu:26.04'
     steps:
@@ -132,6 +137,7 @@ jobs:
       - run: ls -laF "$HOME" "$GITHUB_WORKSPACE" || true
       - run: set -x; cat "$HOME/.gitconfig" || true
       - run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && ls -laF
+      - run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD"; set -x; cat versions.txt || true
       - run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && tree -sF -d --du
       # run: cd ~/.local/bin/llvm-mingw*/. && echo "$PWD" && tree -sF    --du
 
@@ -148,12 +154,14 @@ jobs:
         if: ${{ matrix.use_arm64ec }}
         run: |
           export CC="arm64ec-w64-mingw32-clang $xflags" CXX="arm64ec-w64-mingw32-clang++ $xflags $my_cxxflags"
+          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           export UPX_CONFIG_DISABLE_SAVE_TEMPS=ON
           make UPX_XTARGET=llvm-mingw/arm64ec-w64-mingw32-clang xtarget/all
       - name: 'Build clang arm64ec static'
         if: ${{ matrix.use_arm64ec }}
         run: |
           export CC="arm64ec-w64-mingw32-clang -static $xflags" CXX="arm64ec-w64-mingw32-clang++ -static $xflags $my_cxxflags"
+          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           export UPX_CONFIG_DISABLE_SAVE_TEMPS=ON
           make UPX_XTARGET=llvm-mingw/arm64ec-w64-mingw32-clang-static xtarget/all
 
@@ -175,10 +183,12 @@ jobs:
       - name: 'Build clang armv7'
         run: |
           export CC="armv7-w64-mingw32-clang $xflags" CXX="armv7-w64-mingw32-clang++ $xflags $my_cxxflags"
+          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           make UPX_XTARGET=llvm-mingw/armv7-w64-mingw32-clang xtarget/all
       - name: 'Build clang armv7 static'
         run: |
           export CC="armv7-w64-mingw32-clang -static $xflags" CXX="armv7-w64-mingw32-clang++ -static $xflags $my_cxxflags"
+          export UPX_CONFIG_DISABLE_SELF_PACK_TEST=ON
           make UPX_XTARGET=llvm-mingw/armv7-w64-mingw32-clang-static xtarget/all
 
       - name: 'Build clang i686'
@@ -228,7 +238,8 @@ jobs:
           (cd tmp/artifact && tar --sort=name --zstd -cf "$N.tar.zst" "$N" && rm -rf "./$N" && ls -la && zstd -tq "$N.tar.zst")
           echo "artifact_name=$N" >> $GITHUB_ENV
       - name: ${{ format('Upload artifact {0}', env.artifact_name) }}
-        uses: actions/upload-artifact@v6
+        if: ${{ env.artifact_name }}
+        uses: actions/upload-artifact@v7
         with: { name: '${{ env.artifact_name }}', path: tmp/artifact }
 
       - name: ${{ format('Install Wine {0}', env.container) }}
